@@ -1,5 +1,6 @@
 import { PrismaClient } from "../generated/prisma/client.js";
 import { PrismaPg } from "@prisma/adapter-pg";
+import pg from "pg";
 
 // Prevent multiple PrismaClient instances in dev (tsx watch mode)
 declare global {
@@ -7,9 +8,11 @@ declare global {
   var __prisma__: PrismaClient | undefined;
 }
 
-const adapter = new PrismaPg({
-  connectionString: process.env.DATABASE_URL,
-});
+const connectionString = process.env.DATABASE_URL;
+
+// pg Pool ইনিশিয়ালাইজ করা
+const pool = new pg.Pool({ connectionString });
+const adapter = new PrismaPg(pool);
 
 export const prisma =
   global.__prisma__ ??
