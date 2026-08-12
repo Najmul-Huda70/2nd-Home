@@ -1,0 +1,189 @@
+"use client";
+
+import { useEffect, useState } from "react";
+import { api, ApiRequestError } from "@/lib/api";
+import { useCurrentUser } from "@/components/CurrentUserContext";
+import type { Member, PendingRequest } from "@/lib/types";
+
+export default function MembersPage() {
+  const { user } = useCurrentUser();
+  const [members, setMembers] = useState<Member[]>([]);
+  const [pending, setPending] = useState<PendingRequest[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
+  const [handoverTarget, setHandoverTarget] = useState("");
+  const [handingOver, setHandingOver] = useState(false);
+  const [notice, setNotice] = useState<string | null>(null);
+
+  function load() {
+    setLoading(true);
+    Promise.all([
+      api.get<Member[]>("/users"),
+      api.get<PendingRequest[]>("/users/pending"),
+    ])
+      .then(([m, p]) => {
+        setMembers(m);
+        setPending(p);
+      })
+      .finally(() => setLoading(false));
+  }
+
+  // load() sets the loading flag before an async fetch; this is the intended
+  // loading-state pattern here, not a cascading-render bug.
+  // eslint-disable-next-line react-hooks/set-state-in-effect
+  useEffect(load, []);
+
+  async function decide(id: string, decision: "APPROVED" | "REJECTED") {
+    setError(null);
+    try {
+      await api.patch(`/users/pending/${id}`, { decision });
+      load();
+    } catch (err) {
+      setError(err instanceof ApiRequestError ? err.message : "Couldn't update the request.");
+    }
+  }
+
+  async function handleHandover(e: React.FormEvent) {
+    e.preventDefault();
+    if (!handoverTarget) return;
+    setHandingOver(true);
+    setError(null);
+    setNotice(null);
+    try {
+      const res = await api.post<{ name: string }>("/users/handover", {
+        newManagerId: handoverTarget,
+      });
+      setNotice(
+        `Manager role transferred to ${res.name}. Refresh to see your updated permissions.`
+      );
+      load();
+    } catch (err) {
+      setError(err instanceof ApiRequestError ? err.message : "Couldn't transfer the role.");
+    } finally {
+      setHandingOver(false);
+    }
+  }
+
+  const otherApprovedMembers = members.filter((m) => m.id !== user?.id);
+
+  return (
+    <div>
+      <div className="mb-8">
+        <p className="text-xs uppercase tracking-widest text-muted mb-1">Members</p>
+        <h1 className="font-display text-3xl text-ink">Roster &amp; approvals</h1>
+      </div>
+
+      {error && (
+        <div className="mb-6 rounded-card bg-brick-soft/40 border border-brick/30 text-ink text-sm px-4 py-3">
+          {error}
+        </div>
+      )}
+      {notice && (
+        <div className="mb-6 rounded-card bg-turmeric-soft/40 border border-turmeric-deep/30 text-ink text-sm px-4 py-3">
+          {notice}
+        </div>
+      )}
+
+      <div className="ledger-card overflow-hidden mb-6">
+        <p className="text-xs uppercase tracking-widest text-muted px-6 pt-5 pb-3">
+          Pending join requests
+        </p>
+        {loading ? (
+          <p className="px-6 pb-5 text-sm text-muted">Loading…</p>
+        ) : pending.length === 0 ? (
+          <p className="px-6 pb-5 text-sm text-muted">No requests waiting.</p>
+        ) : (
+          <table className="w-full text-sm">
+            <tbody>
+              {pending.map((p) => (
+                <tr key={p.id} className="border-b border-paper-line last:border-0">
+                  <td className="px-6 py-3">
+                    <p className="font-medium text-ink">{p.name}</p>
+                    <p className="text-xs text-muted">{p.email}</p>
+                  </td>
+                  <td className="px-6 py-3 text-right space-x-3">
+                    <button
+                      onClick={() => decide(p.id, "APPROVED")}
+                      className="text-sm font-medium text-teal-deep hover:underline"
+                    >
+                      Approve
+                    </button>
+                    <button
+                      onClick={() => decide(p.id, "REJECTED")}
+                      className="text-sm font-medium text-brick hover:underline"
+                    >
+                      Reject
+                    </button>
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        )}
+      </div>
+
+      <div className="ledger-card overflow-hidden mb-6">
+        <p className="text-xs uppercase tracking-widest text-muted px-6 pt-5 pb-3">
+          Approved members
+        </p>
+        {loading ? (
+          <p className="px-6 pb-5 text-sm text-muted">Loading…</p>
+        ) : (
+          <table className="w-full text-sm">
+            <tbody>
+              {members.map((m) => (
+                <tr key={m.id} className="border-b border-paper-line last:border-0">
+                  <td className="px-6 py-3">
+                    <p className="font-medium text-ink">
+                      {m.name} {m.id === user?.id && <span className="text-muted">(you)</span>}
+                    </p>
+                    <p className="text-xs text-muted">{m.email}</p>
+                  </td>
+                  <td className="px-6 py-3 text-right">
+                    <span
+                      className={`inline-block rounded-full px-2.5 py-0.5 text-xs font-medium ${
+                        m.role === "MANAGER"
+                          ? "bg-turmeric-soft/60 text-turmeric-deep"
+                          : "bg-teal/10 text-teal-deep"
+                      }`}
+                    >
+                      {m.role === "MANAGER" ? "Manager" : "Member"}
+                    </span>
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        )}
+      </div>
+
+      <div className="ledger-card p-6">
+        <p className="text-xs uppercase tracking-widest text-muted mb-1">Role handover</p>
+        <p className="text-sm text-muted mb-4">
+          Hand the Manager role to another approved member. You&apos;ll become a regular member.
+        </p>
+        <form onSubmit={handleHandover} className="flex gap-3">
+          <select
+            value={handoverTarget}
+            onChange={(e) => setHandoverTarget(e.target.value)}
+            className="flex-1 rounded-card border border-paper-line bg-white/70 px-3 py-2.5 text-sm"
+          >
+            <option value="">Select a member…</option>
+            {otherApprovedMembers.map((m) => (
+              <option key={m.id} value={m.id}>
+                {m.name}
+              </option>
+            ))}
+          </select>
+          <button
+            type="submit"
+            disabled={!handoverTarget || handingOver}
+            className="rounded-card bg-brick text-paper px-5 py-2.5 text-sm font-medium hover:opacity-90 transition-opacity disabled:opacity-60"
+          >
+            {handingOver ? "Transferring…" : "Transfer role"}
+          </button>
+        </form>
+      </div>
+    </div>
+  );
+}

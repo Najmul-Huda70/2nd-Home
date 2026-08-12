@@ -1,0 +1,218 @@
+"use client";
+
+import { useEffect, useState } from "react";
+import { api, ApiRequestError } from "@/lib/api";
+import { useCurrentUser } from "@/components/CurrentUserContext";
+import type { Meal, Member } from "@/lib/types";
+
+function currentMonth() {
+  const d = new Date();
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}`;
+}
+function today() {
+  return new Date().toISOString().slice(0, 10);
+}
+
+export default function MealsPage() {
+  const { user } = useCurrentUser();
+  const isManager = user?.role === "MANAGER";
+
+  const [month, setMonth] = useState(currentMonth());
+  const [meals, setMeals] = useState<Meal[]>([]);
+  const [members, setMembers] = useState<Member[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
+  const [saving, setSaving] = useState(false);
+
+  const [form, setForm] = useState({
+    userId: "",
+    date: today(),
+    breakfast: "1",
+    lunch: "1",
+    dinner: "1",
+  });
+
+  function loadMeals() {
+    setLoading(true);
+    const path = isManager ? `/meals/all?month=${month}` : `/meals?month=${month}`;
+    api
+      .get<Meal[]>(path)
+      .then(setMeals)
+      .catch(() => setError("Couldn't load meals."))
+      .finally(() => setLoading(false));
+  }
+
+  useEffect(() => {
+    if (!user) return;
+    // loadMeals() sets the loading flag before an async fetch; this is the intended
+    // loading-state pattern here, not a cascading-render bug.
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    loadMeals();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [month, user]);
+
+  useEffect(() => {
+    if (isManager) {
+      api.get<Member[]>("/users").then((data) => {
+        setMembers(data);
+        setForm((f) => ({ ...f, userId: f.userId || data[0]?.id || "" }));
+      });
+    }
+  }, [isManager]);
+
+  async function handleSubmit(e: React.FormEvent) {
+    e.preventDefault();
+    setSaving(true);
+    setError(null);
+    try {
+      await api.post("/meals", {
+        userId: form.userId,
+        date: form.date,
+        breakfast: Number(form.breakfast),
+        lunch: Number(form.lunch),
+        dinner: Number(form.dinner),
+      });
+      loadMeals();
+    } catch (err) {
+      setError(err instanceof ApiRequestError ? err.message : "Couldn't save the entry.");
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  return (
+    <div>
+      <div className="flex items-start justify-between mb-8">
+        <div>
+          <p className="text-xs uppercase tracking-widest text-muted mb-1">Meals</p>
+          <h1 className="font-display text-3xl text-ink">Meal ledger</h1>
+        </div>
+        <input
+          type="month"
+          value={month}
+          onChange={(e) => setMonth(e.target.value)}
+          className="rounded-card border border-paper-line bg-white/70 px-3 py-2 text-sm text-ink font-mono"
+        />
+      </div>
+
+      {isManager && (
+        <form
+          onSubmit={handleSubmit}
+          className="ledger-card p-6 mb-6 grid grid-cols-2 sm:grid-cols-6 gap-3 items-end"
+        >
+          <div className="col-span-2 sm:col-span-2">
+            <label className="block text-xs text-muted mb-1.5">Member</label>
+            <select
+              value={form.userId}
+              onChange={(e) => setForm({ ...form, userId: e.target.value })}
+              className="w-full rounded-card border border-paper-line bg-white/70 px-3 py-2 text-sm"
+            >
+              {members.map((m) => (
+                <option key={m.id} value={m.id}>
+                  {m.name}
+                </option>
+              ))}
+            </select>
+          </div>
+          <div>
+            <label className="block text-xs text-muted mb-1.5">Date</label>
+            <input
+              type="date"
+              value={form.date}
+              onChange={(e) => setForm({ ...form, date: e.target.value })}
+              className="w-full rounded-card border border-paper-line bg-white/70 px-3 py-2 text-sm font-mono"
+            />
+          </div>
+          <div>
+            <label className="block text-xs text-muted mb-1.5">Breakfast</label>
+            <input
+              type="number"
+              step="0.5"
+              min="0"
+              value={form.breakfast}
+              onChange={(e) => setForm({ ...form, breakfast: e.target.value })}
+              className="w-full rounded-card border border-paper-line bg-white/70 px-3 py-2 text-sm font-mono"
+            />
+          </div>
+          <div>
+            <label className="block text-xs text-muted mb-1.5">Lunch</label>
+            <input
+              type="number"
+              step="0.5"
+              min="0"
+              value={form.lunch}
+              onChange={(e) => setForm({ ...form, lunch: e.target.value })}
+              className="w-full rounded-card border border-paper-line bg-white/70 px-3 py-2 text-sm font-mono"
+            />
+          </div>
+          <div className="flex gap-2">
+            <div className="flex-1">
+              <label className="block text-xs text-muted mb-1.5">Dinner</label>
+              <input
+                type="number"
+                step="0.5"
+                min="0"
+                value={form.dinner}
+                onChange={(e) => setForm({ ...form, dinner: e.target.value })}
+                className="w-full rounded-card border border-paper-line bg-white/70 px-3 py-2 text-sm font-mono"
+              />
+            </div>
+          </div>
+          <div className="col-span-2 sm:col-span-6 flex items-center justify-between">
+            {error && <p className="text-brick text-sm">{error}</p>}
+            <button
+              type="submit"
+              disabled={saving || !form.userId}
+              className="ml-auto rounded-card bg-ink text-paper px-5 py-2.5 text-sm font-medium hover:bg-ink-soft transition-colors disabled:opacity-60"
+            >
+              {saving ? "Saving…" : "Save entry"}
+            </button>
+          </div>
+        </form>
+      )}
+
+      <div className="ledger-card overflow-hidden">
+        <p className="text-xs uppercase tracking-widest text-muted px-6 pt-5 pb-3">
+          {isManager ? "All members" : "Your meals"} — {month}
+        </p>
+        {loading ? (
+          <p className="px-6 pb-5 text-sm text-muted">Loading…</p>
+        ) : meals.length === 0 ? (
+          <p className="px-6 pb-5 text-sm text-muted">No meals recorded yet this month.</p>
+        ) : (
+          <table className="w-full text-sm">
+            <thead>
+              <tr className="text-left text-muted border-b border-paper-line">
+                <th className="px-6 py-2.5 font-medium">Date</th>
+                {isManager && <th className="px-3 py-2.5 font-medium">Member</th>}
+                <th className="px-3 py-2.5 font-medium text-right">Breakfast</th>
+                <th className="px-3 py-2.5 font-medium text-right">Lunch</th>
+                <th className="px-3 py-2.5 font-medium text-right">Dinner</th>
+                <th className="px-6 py-2.5 font-medium text-right">Total</th>
+              </tr>
+            </thead>
+            <tbody className="font-mono">
+              {meals.map((m) => (
+                <tr key={m.id} className="border-b border-paper-line last:border-0">
+                  <td className="px-6 py-3 font-body">
+                    {new Date(m.date).toLocaleDateString(undefined, {
+                      day: "2-digit",
+                      month: "short",
+                    })}
+                  </td>
+                  {isManager && <td className="px-3 py-3 font-body">{m.user?.name}</td>}
+                  <td className="px-3 py-3 text-right">{m.breakfast}</td>
+                  <td className="px-3 py-3 text-right">{m.lunch}</td>
+                  <td className="px-3 py-3 text-right">{m.dinner}</td>
+                  <td className="px-6 py-3 text-right font-medium">
+                    {m.breakfast + m.lunch + m.dinner}
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        )}
+      </div>
+    </div>
+  );
+}

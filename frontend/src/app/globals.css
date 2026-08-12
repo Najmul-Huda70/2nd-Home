@@ -1,0 +1,125 @@
+@import 'tailwindcss';
+
+@theme {
+  --color-ink: #1e2420;
+  --color-ink-soft: #2b332d;
+
+  --color-paper: #f4efe1;
+  --color-paper-warm: #ece3cc;
+  --color-paper-line: #dcd2b4;
+
+  --color-turmeric: #d99a2b;
+  --color-turmeric-deep: #b87f1c;
+  --color-turmeric-soft: #f0c878;
+
+  --color-teal: #2b6e62;
+  --color-teal-deep: #1d4e45;
+  --color-teal-soft: #6fa79a;
+
+  --color-brick: #b0402f;
+  --color-brick-soft: #e7bcb2;
+
+  --color-muted: #8a8267;
+
+  --font-display: var(--font-display), Georgia, serif;
+  --font-body: var(--font-body), system-ui, sans-serif;
+  --font-mono: var(--font-mono), ui-monospace, monospace;
+
+  --background-image-ledger-lines: repeating-linear-gradient(
+    to bottom,
+    transparent,
+    transparent 27px,
+    rgba(30, 36, 32, 0.08) 28px
+  );
+
+  --shadow-card:
+    0 1px 2px rgba(30, 36, 32, 0.06), 0 8px 24px -12px rgba(30, 36, 32, 0.18);
+
+  --radius-card: 10px;
+}
+
+/*
+  The default border color has changed to `currentcolor` in Tailwind CSS v4,
+  so we've added these compatibility styles to make sure everything still
+  looks the same as it did with Tailwind CSS v3.
+
+  If we ever want to remove these styles, we need to add an explicit border
+  color utility to any element that depends on these defaults.
+*/
+@layer base {
+  *,
+  ::after,
+  ::before,
+  ::backdrop,
+  ::file-selector-button {
+    border-color: var(--color-gray-200, currentcolor);
+  }
+}
+
+:root {
+  --font-display: "Fraunces", Georgia, serif;
+  --font-body: "Work Sans", system-ui, sans-serif;
+  --font-mono: "JetBrains Mono", ui-monospace, monospace;
+}
+
+html,
+body {
+  background-color: #f4efe1;
+  color: #1e2420;
+}
+
+* {
+  font-variant-numeric: tabular-nums;
+}
+
+::selection {
+  background-color: #f0c878;
+  color: #1e2420;
+}
+
+:focus-visible {
+  outline: 2px solid #2b6e62;
+  outline-offset: 2px;
+}
+
+/* Signature element: a page torn from a mess ledger book — used on the
+   dashboard hero and any card summarizing money/meals. */
+.ledger-card {
+  position: relative;
+  background-color: #f4efe1;
+  background-image: repeating-linear-gradient(
+    to bottom,
+    transparent,
+    transparent 27px,
+    rgba(30, 36, 32, 0.08) 28px
+  );
+  background-position: 0 6px;
+  border: 1px solid #dcd2b4;
+  border-radius: 10px;
+  box-shadow: 0 1px 2px rgba(30, 36, 32, 0.06), 0 8px 24px -12px rgba(30, 36, 32, 0.18);
+}
+
+.ledger-card::before {
+  content: "";
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 28px;
+  width: 1px;
+  background-color: rgba(176, 64, 47, 0.25);
+}
+
+.ledger-rule {
+  border-bottom: 1px dashed #dcd2b4;
+}
+
+/* Reduced-motion respect */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}

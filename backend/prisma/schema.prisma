@@ -1,0 +1,103 @@
+generator client {
+  provider = "prisma-client"
+  output   = "../src/generated/prisma"
+}
+
+datasource db {
+  // Swap to "mysql" if you prefer MySQL — no other changes required.
+  // The connection URL now lives in prisma.config.ts (Prisma ORM v7+).
+  provider = "postgresql"
+}
+
+enum Role {
+  MANAGER
+  MEMBER
+}
+
+enum AccountStatus {
+  PENDING
+  APPROVED
+  REJECTED
+}
+
+enum ExpenseType {
+  BAZAAR
+  RENT
+  UTILITY
+  SALARY
+  OTHER
+}
+
+model User {
+  id        String        @id @default(cuid())
+  name      String
+  email     String        @unique
+  password  String
+  role      Role          @default(MEMBER)
+  status    AccountStatus @default(PENDING)
+  isDemo    Boolean       @default(false)
+
+  meals     Meal[]
+  deposits  Deposit[]
+  expensesRecorded Expense[] @relation("ExpenseRecordedBy")
+
+  createdAt DateTime      @default(now())
+  updatedAt DateTime      @updatedAt
+
+  @@map("users")
+}
+
+// One row per member per date. Breakfast/Lunch/Dinner are stored as
+// counts (0, 0.5, 1, 2 ...) so guest meals / half meals are supported.
+model Meal {
+  id        String   @id @default(cuid())
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  date      DateTime @db.Date
+  breakfast Float    @default(0)
+  lunch     Float    @default(0)
+  dinner    Float    @default(0)
+
+  recordedBy String?
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@unique([userId, date])
+  @@map("meals")
+}
+
+model Deposit {
+  id        String   @id @default(cuid())
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  amount    Float
+  date      DateTime @db.Date
+  note      String?
+
+  recordedBy String?
+
+  createdAt DateTime @default(now())
+
+  @@map("deposits")
+}
+
+// Mess-wide expenses: daily bazaar, house rent, chef salary, utility bills.
+// Bazaar-type expenses count toward the meal-rate denominator's numerator;
+// fixed charges (rent/salary/utility) are split evenly as shared charges.
+model Expense {
+  id          String      @id @default(cuid())
+  type        ExpenseType
+  amount      Float
+  date        DateTime    @db.Date
+  description String?
+
+  recordedById String
+  recordedBy   User       @relation("ExpenseRecordedBy", fields: [recordedById], references: [id])
+
+  createdAt   DateTime    @default(now())
+
+  @@map("expenses")
+}

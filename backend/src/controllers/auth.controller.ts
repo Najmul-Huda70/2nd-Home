@@ -1,0 +1,50 @@
+import { Request, Response } from "express";
+import * as authService from "../services/auth.service.js";
+import * as userService from "../services/user.service.js";
+import { ApiError } from "../utils/apiError.js";
+
+export async function register(req: Request, res: Response) {
+  const { name, email, password } = req.body ?? {};
+
+  if (!name || !email || !password) {
+    throw new ApiError(400, "name, email, and password are required");
+  }
+  if (String(password).length < 6) {
+    throw new ApiError(400, "Password must be at least 6 characters");
+  }
+
+  const user = await authService.registerUser(name, email, password);
+  res.status(201).json({
+    success: true,
+    message: "Registration successful. Await Manager approval before logging in.",
+    data: user,
+  });
+}
+
+export async function login(req: Request, res: Response) {
+  const { email, password } = req.body ?? {};
+  if (!email || !password) {
+    throw new ApiError(400, "email and password are required");
+  }
+
+  const result = await authService.loginUser(email, password);
+  res.status(200).json({ success: true, data: result });
+}
+
+/** POST /api/auth/demo-login  body: { role: "MANAGER" | "MEMBER" } */
+export async function demoLogin(req: Request, res: Response) {
+  const { role } = req.body ?? {};
+  if (role !== "MANAGER" && role !== "MEMBER") {
+    throw new ApiError(400, 'role must be "MANAGER" or "MEMBER"');
+  }
+
+  const result = await authService.loginDemoUser(role);
+  res.status(200).json({ success: true, data: result });
+}
+
+/** GET /api/auth/me — returns the profile of the currently authenticated user */
+export async function me(req: Request, res: Response) {
+  const user = await userService.getUserById(req.user!.userId);
+  if (!user) throw new ApiError(404, "User not found");
+  res.json({ success: true, data: user });
+}
