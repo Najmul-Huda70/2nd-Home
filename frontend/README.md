@@ -7,7 +7,7 @@ mess management system.
 
 ```bash
 pnpm install
-cp .env.example .env.local     # set BACKEND_URL to your Express server
+cp .env.example .env.local     # set NEXT_PUBLIC_API_URL to your Express server
 pnpm dev                       # http://localhost:3000
 ```
 
@@ -16,7 +16,7 @@ call to it.
 
 ## How the proxy + route guard work (`src/middleware.ts`)
 
-- Any request to `/api/*` is rewritten server-side to `BACKEND_URL`, so the
+- Any request to `/api/*` is rewritten server-side to `NEXT_PUBLIC_API_URL`, so the
   browser only ever talks to the same Next.js origin. The Express server's
   real address never appears in client network requests, and CORS never has
   to be opened to the public internet.
