@@ -7,6 +7,7 @@
 [![Node.js](https://img.shields.io/badge/Node.js-22%20LTS-green?logo=node.js)](https://nodejs.org/)
 [![Express](https://img.shields.io/badge/Express-4.21-lightgrey?logo=express)](https://expressjs.com/)
 [![Prisma](https://img.shields.io/badge/Prisma-5.22-2D3748?logo=prisma)](https://www.prisma.io/)
+[![PostgreSQL](https://img.shields.io/badge/PostgreSQL-Supabase-336791?logo=postgresql&logoColor=white)](https://www.postgresql.org/)
 [![pnpm](https://img.shields.io/badge/pnpm-9.x-F69220?logo=pnpm)](https://pnpm.io/)
 
 <img width="1327" height="696" alt="image" src="https://github.com/user-attachments/assets/75a4312c-d341-43d8-ada8-6c30fa160213" />
@@ -204,14 +205,19 @@ Use the **"Demo Manager"** or **"Demo Member"** buttons on the Login/Register pa
 | GET | `/api/dashboard/summary` | Meal rate, cost & balance summary | All |
 
 ---
-<img width="911" height="679" alt="image" src="https://github.com/user-attachments/assets/c3067d82-f6f6-473d-9d63-17ee8bb1cc64" />
+ 
+## Deployment
+ 
+[![Frontend](https://img.shields.io/badge/Frontend-Vercel-000000?logo=vercel&logoColor=white)](https://vercel.com/)
+[![Backend](https://img.shields.io/badge/Backend-Render-46E3B7?logo=render&logoColor=white)](https://render.com/)
+[![Database](https://img.shields.io/badge/Database-Supabase-3FCF8E?logo=supabase&logoColor=white)](https://supabase.com/)
+
+---
 <img width="1327" height="696" alt="image" src="https://github.com/user-attachments/assets/76856a28-1f5b-41a7-83aa-37cd8218069c" />
 <img width="1327" height="696" alt="image" src="https://github.com/user-attachments/assets/8e087fed-9c6c-4d4e-a72c-495fd1e84f26" />
 <img width="1327" height="696" alt="image" src="https://github.com/user-attachments/assets/beb4c9d6-4497-439a-a8e7-f97dee27d4c6" />
 <img width="1327" height="696" alt="image" src="https://github.com/user-attachments/assets/2b9e6b18-eba1-4562-8076-5ef643e0895e" />
 <img width="1327" height="696" alt="image" src="https://github.com/user-attachments/assets/4f831536-4f45-44ab-9f85-5fe7c6a12017" />
-<img width="1327" height="696" alt="image" src="https://github.com/user-attachments/assets/56fb658d-c3c7-48db-b70e-0b2729c4be63" />
-
 
 ## Roadmap
 
