@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 
-const NEXT_PUBLIC_API_URL = process.env.NEXT_PUBLIC_API_URL || "http://localhost:5000";
+const API_URL = process.env.API_URL || "http://localhost:5000";
 const TOKEN_COOKIE = "2nd_home_token";
 
 export function proxy(req: NextRequest) {
@@ -12,7 +12,7 @@ export function proxy(req: NextRequest) {
   // real host is never exposed in client network requests, and so CORS
   // never has to be configured for a public backend origin.
   if (pathname.startsWith("/api")) {
-    const target = new URL(pathname + search, NEXT_PUBLIC_API_URL);
+    const target = new URL(pathname + search, API_URL);
     return NextResponse.rewrite(target);
   }
 
