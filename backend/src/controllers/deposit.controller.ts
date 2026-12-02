@@ -10,6 +10,7 @@ export async function createDeposit(req: Request, res: Response) {
   }
 
   const deposit = await depositService.createDeposit({
+    messId: req.user!.messId,
     userId,
     amount: Number(amount),
     date,
@@ -26,12 +27,12 @@ export async function getDeposits(req: Request, res: Response) {
   const isManager = req.user!.role === "MANAGER";
   const targetUserId = isManager && requestedUserId ? requestedUserId : req.user!.userId;
 
-  const deposits = await depositService.listDepositsForUser(targetUserId);
+  const deposits = await depositService.listDepositsForUser(req.user!.messId, targetUserId);
   res.json({ success: true, data: deposits });
 }
 
 /** Manager only */
-export async function getAllDeposits(_req: Request, res: Response) {
-  const deposits = await depositService.listAllDeposits();
+export async function getAllDeposits(req: Request, res: Response) {
+  const deposits = await depositService.listAllDeposits(req.user!.messId);
   res.json({ success: true, data: deposits });
 }

@@ -16,6 +16,7 @@ export async function createExpense(req: Request, res: Response) {
   }
 
   const expense = await expenseService.createExpense({
+    messId: req.user!.messId,
     type,
     amount: Number(amount),
     date,
@@ -29,7 +30,7 @@ export async function createExpense(req: Request, res: Response) {
 /** Manager & Member (read-only) */
 export async function getExpenses(req: Request, res: Response) {
   const month = req.query.month as string | undefined;
-  const expenses = await expenseService.listExpenses(month);
+  const expenses = await expenseService.listExpenses(req.user!.messId, month);
   res.json({ success: true, data: expenses });
 }
 
@@ -37,6 +38,6 @@ export async function getExpenses(req: Request, res: Response) {
 export async function removeExpense(req: Request, res: Response) {
   const { id } = req.params;
   if (typeof id !== "string") throw new ApiError(400, "Invalid expense id");
-  await expenseService.deleteExpense(id);
+  await expenseService.deleteExpense(req.user!.messId, id);
   res.json({ success: true, message: "Expense deleted" });
 }

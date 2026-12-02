@@ -14,7 +14,7 @@ export async function getMessSummary(req: Request, res: Response) {
     throw new ApiError(400, "month must be in YYYY-MM format");
   }
 
-  const summary = await calc.getMessSummary(month);
+  const summary = await calc.getMessSummary(req.user!.messId, month);
   res.json({ success: true, data: summary });
 }
 
@@ -25,7 +25,7 @@ export async function getMyBalance(req: Request, res: Response) {
   const isManager = req.user!.role === "MANAGER";
   const targetUserId = isManager && requestedUserId ? requestedUserId : req.user!.userId;
 
-  const balance = await calc.getUserBalance(targetUserId, month);
+  const balance = await calc.getUserBalance(req.user!.messId, targetUserId, month);
   if (!balance) throw new ApiError(404, "No balance record found for this member/month");
 
   res.json({ success: true, data: balance });

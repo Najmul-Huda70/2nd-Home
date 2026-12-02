@@ -4,7 +4,7 @@ import * as userService from "../services/user.service.js";
 import { ApiError } from "../utils/apiError.js";
 
 export async function register(req: Request, res: Response) {
-  const { name, email, password } = req.body ?? {};
+  const { name, email, password, mode, messName, inviteCode } = req.body ?? {};
 
   if (!name || !email || !password) {
     throw new ApiError(400, "name, email, and password are required");
@@ -13,11 +13,31 @@ export async function register(req: Request, res: Response) {
     throw new ApiError(400, "Password must be at least 6 characters");
   }
 
-  const user = await authService.registerUser(name, email, password);
+  const resolvedMode =
+    mode === "CREATE_MESS" || mode === "JOIN_MESS"
+      ? mode
+      : inviteCode
+        ? "JOIN_MESS"
+        : "CREATE_MESS";
+
+  const result = await authService.registerUser({
+    name,
+    email,
+    password,
+    mode: resolvedMode,
+    messName,
+    inviteCode,
+  });
+
+  const message =
+    resolvedMode === "CREATE_MESS"
+      ? "Mess created! You are signed in as Manager."
+      : "Registration successful. Await Manager approval before logging in.";
+
   res.status(201).json({
     success: true,
-    message: "Registration successful. Await Manager approval before logging in.",
-    data: user,
+    message,
+    data: result,
   });
 }
 

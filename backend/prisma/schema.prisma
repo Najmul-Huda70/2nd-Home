@@ -28,8 +28,27 @@ enum ExpenseType {
   OTHER
 }
 
+model Mess {
+  id         String    @id @default(cuid())
+  name       String
+  inviteCode String    @unique
+  isDemo     Boolean   @default(false)
+
+  users      User[]
+  meals      Meal[]
+  deposits   Deposit[]
+  expenses   Expense[]
+
+  createdAt  DateTime  @default(now())
+  updatedAt  DateTime  @updatedAt
+
+  @@map("messes")
+}
+
 model User {
   id        String        @id @default(cuid())
+  messId    String
+  mess      Mess          @relation(fields: [messId], references: [id], onDelete: Cascade)
   name      String
   email     String        @unique
   password  String
@@ -44,6 +63,7 @@ model User {
   createdAt DateTime      @default(now())
   updatedAt DateTime      @updatedAt
 
+  @@index([messId])
   @@map("users")
 }
 
@@ -51,6 +71,8 @@ model User {
 // counts (0, 0.5, 1, 2 ...) so guest meals / half meals are supported.
 model Meal {
   id        String   @id @default(cuid())
+  messId    String
+  mess      Mess     @relation(fields: [messId], references: [id], onDelete: Cascade)
   userId    String
   user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
 
@@ -65,11 +87,14 @@ model Meal {
   updatedAt DateTime @updatedAt
 
   @@unique([userId, date])
+  @@index([messId, date])
   @@map("meals")
 }
 
 model Deposit {
   id        String   @id @default(cuid())
+  messId    String
+  mess      Mess     @relation(fields: [messId], references: [id], onDelete: Cascade)
   userId    String
   user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
 
@@ -81,6 +106,7 @@ model Deposit {
 
   createdAt DateTime @default(now())
 
+  @@index([messId, date])
   @@map("deposits")
 }
 
@@ -89,6 +115,8 @@ model Deposit {
 // fixed charges (rent/salary/utility) are split evenly as shared charges.
 model Expense {
   id          String      @id @default(cuid())
+  messId      String
+  mess        Mess        @relation(fields: [messId], references: [id], onDelete: Cascade)
   type        ExpenseType
   amount      Float
   date        DateTime    @db.Date
@@ -99,5 +127,6 @@ model Expense {
 
   createdAt   DateTime    @default(now())
 
+  @@index([messId, date])
   @@map("expenses")
 }

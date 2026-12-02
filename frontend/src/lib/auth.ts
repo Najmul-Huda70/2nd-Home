@@ -25,6 +25,7 @@ export function clearToken() {
 
 export interface DecodedToken {
   userId: string;
+  messId?: string;
   role: "MANAGER" | "MEMBER";
   status: "PENDING" | "APPROVED" | "REJECTED";
   exp?: number;

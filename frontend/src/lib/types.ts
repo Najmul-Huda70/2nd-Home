@@ -2,8 +2,16 @@ export type Role = "MANAGER" | "MEMBER";
 export type AccountStatus = "PENDING" | "APPROVED" | "REJECTED";
 export type ExpenseType = "BAZAAR" | "RENT" | "UTILITY" | "SALARY" | "OTHER";
 
+export interface MessInfo {
+  id: string;
+  name: string;
+  inviteCode: string;
+}
+
 export interface CurrentUser {
   id: string;
+  messId?: string;
+  mess?: MessInfo;
   name: string;
   email: string;
   role: Role;

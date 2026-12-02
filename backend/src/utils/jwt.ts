@@ -12,6 +12,7 @@ if (!JWT_SECRET) {
 
 export interface JwtPayload {
   userId: string;
+  messId: string;
   role: "MANAGER" | "MEMBER";
   status: "PENDING" | "APPROVED" | "REJECTED";
 }

@@ -12,10 +12,22 @@ async function main() {
   const memberEmail = process.env.DEMO_MEMBER_EMAIL || "member@2ndhome.demo";
   const memberPassword = process.env.DEMO_MEMBER_PASSWORD || "Demo@Member123";
 
-  const manager = await prisma.user.upsert({
-    where: { email: managerEmail },
+  const demoMess = await prisma.mess.upsert({
+    where: { inviteCode: "DEMO-2NDHOME" },
     update: {},
     create: {
+      id: "default-demo-mess",
+      name: "2nd Home Demo Mess",
+      inviteCode: "DEMO-2NDHOME",
+      isDemo: true,
+    },
+  });
+
+  const manager = await prisma.user.upsert({
+    where: { email: managerEmail },
+    update: { messId: demoMess.id },
+    create: {
+      messId: demoMess.id,
       name: "Demo Manager",
       email: managerEmail,
       password: await hashPassword(managerPassword),
@@ -27,8 +39,9 @@ async function main() {
 
   const member = await prisma.user.upsert({
     where: { email: memberEmail },
-    update: {},
+    update: { messId: demoMess.id },
     create: {
+      messId: demoMess.id,
       name: "Demo Member",
       email: memberEmail,
       password: await hashPassword(memberPassword),
@@ -46,6 +59,7 @@ async function main() {
     where: { userId_date: { userId: member.id, date: new Date(isoDate) } },
     update: {},
     create: {
+      messId: demoMess.id,
       userId: member.id,
       date: new Date(isoDate),
       breakfast: 1,
@@ -57,6 +71,7 @@ async function main() {
 
   await prisma.deposit.create({
     data: {
+      messId: demoMess.id,
       userId: member.id,
       amount: 2000,
       date: new Date(isoDate),
@@ -67,6 +82,7 @@ async function main() {
 
   await prisma.expense.create({
     data: {
+      messId: demoMess.id,
       type: "BAZAAR",
       amount: 450,
       date: new Date(isoDate),
@@ -76,6 +92,7 @@ async function main() {
   });
 
   console.log("✅ Seed complete:");
+  console.log(`   Mess:    ${demoMess.name} (${demoMess.inviteCode})`);
   console.log(`   Manager: ${managerEmail} / ${managerPassword}`);
   console.log(`   Member:  ${memberEmail} / ${memberPassword}`);
 }

@@ -2,6 +2,7 @@ import prisma from "../lib/prisma.js";
 import { ApiError } from "../utils/apiError.js";
 
 interface UpsertMealInput {
+  messId: string;
   userId: string;
   date: string; // ISO date, e.g. "2026-08-12"
   breakfast: number;
@@ -12,11 +13,11 @@ interface UpsertMealInput {
 
 /** Manager-only: create or update a member's meal count for a given date. */
 export async function upsertMeal(input: UpsertMealInput) {
-  const { userId, date, breakfast, lunch, dinner, recordedBy } = input;
+  const { messId, userId, date, breakfast, lunch, dinner, recordedBy } = input;
 
   const target = await prisma.user.findUnique({ where: { id: userId } });
-  if (!target || target.status !== "APPROVED") {
-    throw new ApiError(400, "Meals can only be recorded for approved members");
+  if (!target || target.messId !== messId || target.status !== "APPROVED") {
+    throw new ApiError(400, "Meals can only be recorded for approved members of your mess");
   }
 
   for (const [label, value] of Object.entries({ breakfast, lunch, dinner })) {
@@ -26,20 +27,23 @@ export async function upsertMeal(input: UpsertMealInput) {
   return prisma.meal.upsert({
     where: { userId_date: { userId, date: new Date(date) } },
     update: { breakfast, lunch, dinner, recordedBy },
-    create: { userId, date: new Date(date), breakfast, lunch, dinner, recordedBy },
+    create: { messId, userId, date: new Date(date), breakfast, lunch, dinner, recordedBy },
   });
 }
 
-export async function getMealsForUser(userId: string, month?: string) {
-  const where: { userId: string; date?: { gte: Date; lt: Date } } = { userId };
+export async function getMealsForUser(messId: string, userId: string, month?: string) {
+  const where: { messId: string; userId: string; date?: { gte: Date; lt: Date } } = {
+    messId,
+    userId,
+  };
   if (month) {
     where.date = monthRange(month);
   }
   return prisma.meal.findMany({ where, orderBy: { date: "asc" } });
 }
 
-export async function getAllMeals(month?: string) {
-  const where: { date?: { gte: Date; lt: Date } } = {};
+export async function getAllMeals(messId: string, month?: string) {
+  const where: { messId: string; date?: { gte: Date; lt: Date } } = { messId };
   if (month) where.date = monthRange(month);
 
   return prisma.meal.findMany({

@@ -50,3 +50,11 @@ reserved for amounts due or destructive actions. `Fraunces` carries headings,
 figure with tabular numerals. The `.ledger-card` utility in `globals.css` is
 the signature element — a faint ruled-paper background with a red margin
 line, echoing the physical mess notebook this product replaces.
+
+## Deployment (Vercel)
+
+- **Live URL:** `https://2nd-home.najmul70.me`
+- **Root Directory:** `frontend`
+- **Environment Variables:**
+  - `API_URL=https://api-2ndhome.najmul70.me`
+- **Custom Domain:** Add `2nd-home.najmul70.me` in Vercel **Settings → Domains** and configure a `CNAME` record for `2nd-home` pointing to Vercel's DNS target.

@@ -8,6 +8,7 @@ export async function upsertMeal(req: Request, res: Response) {
   if (!userId || !date) throw new ApiError(400, "userId and date are required");
 
   const meal = await mealService.upsertMeal({
+    messId: req.user!.messId,
     userId,
     date,
     breakfast: Number(breakfast),
@@ -27,13 +28,13 @@ export async function getMeals(req: Request, res: Response) {
   const isManager = req.user!.role === "MANAGER";
   const targetUserId = isManager && requestedUserId ? requestedUserId : req.user!.userId;
 
-  const meals = await mealService.getMealsForUser(targetUserId, month);
+  const meals = await mealService.getMealsForUser(req.user!.messId, targetUserId, month);
   res.json({ success: true, data: meals });
 }
 
 /** Manager only: full mess meal log for a given month */
 export async function getAllMeals(req: Request, res: Response) {
   const month = req.query.month as string | undefined;
-  const meals = await mealService.getAllMeals(month);
+  const meals = await mealService.getAllMeals(req.user!.messId, month);
   res.json({ success: true, data: meals });
 }

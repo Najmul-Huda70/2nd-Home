@@ -56,3 +56,22 @@ User Balance   = User Deposit - User Cost
 ```
 
 This is consumed by the frontend's `/dashboard` summary views for both roles.
+
+## Deployment (Render + Neon)
+
+- **Live API URL:** `https://api-2ndhome.najmul70.me`
+- **Health Check:** `GET /health`
+- **Database:** Neon PostgreSQL
+- **Root Directory:** `backend`
+- **Build Command:**
+  ```bash
+  npm install --include=dev && npx prisma migrate deploy && npm run build
+  ```
+  *(Note: `--include=dev` ensures TypeScript and `@types/*` packages install when `NODE_ENV=production` is set.)*
+- **Start Command:** `npm start`
+- **Environment Variables:**
+  - `NODE_ENV=production`
+  - `DATABASE_URL` — Neon PostgreSQL connection string
+  - `JWT_SECRET` — random secret key
+  - `JWT_EXPIRES_IN=7d`
+  - `CORS_ORIGIN=https://2nd-home.najmul70.me`

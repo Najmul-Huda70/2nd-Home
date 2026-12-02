@@ -4,30 +4,42 @@ import { ApiError } from "../utils/apiError.js";
 export async function getUserById(id: string) {
   return prisma.user.findUnique({
     where: { id },
-    select: { id: true, name: true, email: true, role: true, status: true, createdAt: true },
+    select: {
+      id: true,
+      messId: true,
+      name: true,
+      email: true,
+      role: true,
+      status: true,
+      createdAt: true,
+      mess: { select: { id: true, name: true, inviteCode: true } },
+    },
   });
 }
 
-export async function listMembers() {
-  const users = await prisma.user.findMany({
-    where: { status: "APPROVED" },
+export async function listMembers(messId: string) {
+  return prisma.user.findMany({
+    where: { messId, status: "APPROVED" },
     select: { id: true, name: true, email: true, role: true, status: true, createdAt: true },
     orderBy: { name: "asc" },
   });
-  return users;
 }
 
-export async function listPendingRequests() {
+export async function listPendingRequests(messId: string) {
   return prisma.user.findMany({
-    where: { status: "PENDING" },
+    where: { messId, status: "PENDING" },
     select: { id: true, name: true, email: true, createdAt: true },
     orderBy: { createdAt: "asc" },
   });
 }
 
-export async function decideJoinRequest(userId: string, decision: "APPROVED" | "REJECTED") {
+export async function decideJoinRequest(
+  messId: string,
+  userId: string,
+  decision: "APPROVED" | "REJECTED"
+) {
   const user = await prisma.user.findUnique({ where: { id: userId } });
-  if (!user) throw new ApiError(404, "User not found");
+  if (!user || user.messId !== messId) throw new ApiError(404, "User not found");
   if (user.status !== "PENDING") {
     throw new ApiError(400, "This request has already been decided");
   }
@@ -40,17 +52,21 @@ export async function decideJoinRequest(userId: string, decision: "APPROVED" | "
 }
 
 /**
- * Hands over the MANAGER role to another approved member. The current
- * manager is demoted to MEMBER so exactly one manager exists at a time.
+ * Hands over the MANAGER role to another approved member in the same mess.
+ * The current manager is demoted to MEMBER so exactly one manager exists at a time.
  */
-export async function handoverManagerRole(currentManagerId: string, newManagerId: string) {
+export async function handoverManagerRole(
+  messId: string,
+  currentManagerId: string,
+  newManagerId: string
+) {
   if (currentManagerId === newManagerId) {
     throw new ApiError(400, "You already are the Manager");
   }
 
   const target = await prisma.user.findUnique({ where: { id: newManagerId } });
-  if (!target || target.status !== "APPROVED") {
-    throw new ApiError(400, "Target user must be an approved member");
+  if (!target || target.messId !== messId || target.status !== "APPROVED") {
+    throw new ApiError(400, "Target user must be an approved member of your mess");
   }
 
   const [, promoted] = await prisma.$transaction([

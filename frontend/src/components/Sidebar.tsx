@@ -20,7 +20,9 @@ export default function Sidebar() {
     <aside className="w-60 shrink-0 bg-ink text-paper min-h-screen flex flex-col">
       <div className="px-6 py-7">
         <span className="font-display text-2xl">2nd Home</span>
-        <p className="text-xs text-paper/50 mt-1 tracking-wide">Mess ledger</p>
+        <p className="text-xs text-paper/60 mt-1 tracking-wide truncate">
+          {user?.mess?.name || "Mess ledger"}
+        </p>
       </div>
 
       <nav className="flex-1 px-3 space-y-0.5">

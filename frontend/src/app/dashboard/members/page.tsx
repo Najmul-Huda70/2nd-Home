@@ -14,6 +14,14 @@ export default function MembersPage() {
   const [handoverTarget, setHandoverTarget] = useState("");
   const [handingOver, setHandingOver] = useState(false);
   const [notice, setNotice] = useState<string | null>(null);
+  const [copiedCode, setCopiedCode] = useState(false);
+
+  function copyInviteCode() {
+    if (!user?.mess?.inviteCode) return;
+    navigator.clipboard.writeText(user.mess.inviteCode);
+    setCopiedCode(true);
+    setTimeout(() => setCopiedCode(false), 2000);
+  }
 
   function load() {
     setLoading(true);
@@ -72,6 +80,26 @@ export default function MembersPage() {
         <p className="text-xs uppercase tracking-widest text-muted mb-1">Members</p>
         <h1 className="font-display text-3xl text-ink">Roster &amp; approvals</h1>
       </div>
+
+      {user?.mess && (
+        <div className="ledger-card px-6 py-5 mb-6 flex flex-wrap items-center justify-between gap-4">
+          <div>
+            <p className="text-xs uppercase tracking-widest text-muted mb-1">
+              Mess invite code — {user.mess.name}
+            </p>
+            <p className="font-mono text-xl font-semibold text-ink tracking-wider">
+              {user.mess.inviteCode}
+            </p>
+          </div>
+          <button
+            type="button"
+            onClick={copyInviteCode}
+            className="rounded-card border border-paper-line bg-white/70 px-4 py-2 text-sm font-medium text-ink hover:border-teal transition-colors"
+          >
+            {copiedCode ? "Copied!" : "Copy invite code"}
+          </button>
+        </div>
+      )}
 
       {error && (
         <div className="mb-6 rounded-card bg-brick-soft/40 border border-brick/30 text-ink text-sm px-4 py-3">

@@ -2,6 +2,7 @@ import prisma from "../lib/prisma.js";
 import { ApiError } from "../utils/apiError.js";
 
 interface CreateExpenseInput {
+  messId: string;
   type: "BAZAAR" | "RENT" | "UTILITY" | "SALARY" | "OTHER";
   amount: number;
   date: string;
@@ -14,6 +15,7 @@ export async function createExpense(input: CreateExpenseInput) {
 
   return prisma.expense.create({
     data: {
+      messId: input.messId,
       type: input.type,
       amount: input.amount,
       date: new Date(input.date),
@@ -23,8 +25,8 @@ export async function createExpense(input: CreateExpenseInput) {
   });
 }
 
-export async function listExpenses(month?: string) {
-  const where: { date?: { gte: Date; lt: Date } } = {};
+export async function listExpenses(messId: string, month?: string) {
+  const where: { messId: string; date?: { gte: Date; lt: Date } } = { messId };
   if (month) {
     const [year, mon] = month.split("-").map(Number);
     where.date = {
@@ -40,8 +42,10 @@ export async function listExpenses(month?: string) {
   });
 }
 
-export async function deleteExpense(id: string) {
+export async function deleteExpense(messId: string, id: string) {
   const existing = await prisma.expense.findUnique({ where: { id } });
-  if (!existing) throw new ApiError(404, "Expense not found");
+  if (!existing || existing.messId !== messId) {
+    throw new ApiError(404, "Expense not found");
+  }
   await prisma.expense.delete({ where: { id } });
 }

@@ -42,14 +42,14 @@ function monthRange(month: string): MonthRange {
   };
 }
 
-export async function getMessSummary(month: string) {
+export async function getMessSummary(messId: string, month: string) {
   const range = monthRange(month);
 
   const [meals, expenses, deposits, members] = await Promise.all([
-    prisma.meal.findMany({ where: { date: range } }),
-    prisma.expense.findMany({ where: { date: range } }),
-    prisma.deposit.findMany({ where: { date: range } }),
-    prisma.user.findMany({ where: { status: "APPROVED" } }),
+    prisma.meal.findMany({ where: { messId, date: range } }),
+    prisma.expense.findMany({ where: { messId, date: range } }),
+    prisma.deposit.findMany({ where: { messId, date: range } }),
+    prisma.user.findMany({ where: { messId, status: "APPROVED" } }),
   ]);
 
   const totalMeals = (meals as MealRow[]).reduce(
@@ -107,8 +107,8 @@ export async function getMessSummary(month: string) {
   };
 }
 
-export async function getUserBalance(userId: string, month: string) {
-  const summary = await getMessSummary(month);
+export async function getUserBalance(messId: string, userId: string, month: string) {
+  const summary = await getMessSummary(messId, month);
   const record = summary.perMember.find((p: { userId: string }) => p.userId === userId);
   return record ?? null;
 }
