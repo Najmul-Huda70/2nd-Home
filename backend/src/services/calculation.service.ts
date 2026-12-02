@@ -1,4 +1,6 @@
 import prisma from "../lib/prisma.js";
+import { ApiError } from "../utils/apiError.js";
+import { previousMonthKey } from "./monthLock.service.js";
 
 /**
  * Meal Rate            = Total Bazaar Expense / Total Mess Meals
@@ -44,13 +46,18 @@ function monthRange(month: string): MonthRange {
 
 export async function getMessSummary(messId: string, month: string) {
   const range = monthRange(month);
+  const prevMonth = previousMonthKey(month);
 
-  const [meals, expenses, deposits, members] = await Promise.all([
+  const [meals, expenses, deposits, members, closure, prevClosure] = await Promise.all([
     prisma.meal.findMany({ where: { messId, date: range } }),
     prisma.expense.findMany({ where: { messId, date: range } }),
     prisma.deposit.findMany({ where: { messId, date: range } }),
     prisma.user.findMany({ where: { messId, status: "APPROVED" } }),
+    prisma.monthClosure.findUnique({ where: { messId_month: { messId, month } } }),
+    prisma.monthClosure.findUnique({ where: { messId_month: { messId, month: prevMonth } } }),
   ]);
+
+  const openingBalances = (prevClosure?.balancesJson as Record<string, number> | null) ?? {};
 
   const totalMeals = (meals as MealRow[]).reduce(
     (sum: number, m: MealRow) => sum + m.breakfast + m.lunch + m.dinner,
@@ -79,13 +86,15 @@ export async function getMessSummary(messId: string, month: string) {
       .filter((d: DepositRow) => d.userId === member.id)
       .reduce((sum: number, d: DepositRow) => sum + d.amount, 0);
 
+    const openingBalance = round2(openingBalances[member.id] ?? 0);
     const mealCost = memberMeals * mealRate;
     const userCost = mealCost + sharedFixedChargePerMember;
-    const balance = memberDeposit - userCost;
+    const balance = openingBalance + memberDeposit - userCost;
 
     return {
       userId: member.id,
       name: member.name,
+      openingBalance,
       meals: round2(memberMeals),
       mealCost: round2(mealCost),
       sharedFixedCharge: round2(sharedFixedChargePerMember),
@@ -97,6 +106,8 @@ export async function getMessSummary(messId: string, month: string) {
 
   return {
     month,
+    isClosed: Boolean(closure),
+    closedAt: closure?.closedAt ?? null,
     totalMeals: round2(totalMeals),
     bazaarTotal: round2(bazaarTotal),
     fixedChargesTotal: round2(fixedChargesTotal),
@@ -105,6 +116,37 @@ export async function getMessSummary(messId: string, month: string) {
     memberCount: members.length,
     perMember,
   };
+}
+
+export async function closeMonth(messId: string, month: string, closedById: string) {
+  const existing = await prisma.monthClosure.findUnique({
+    where: { messId_month: { messId, month } },
+  });
+  if (existing) {
+    throw new ApiError(400, `Month ${month} is already closed`);
+  }
+
+  const summary = await getMessSummary(messId, month);
+  const balancesJson: Record<string, number> = {};
+  for (const row of summary.perMember) {
+    balancesJson[row.userId] = row.balance;
+  }
+
+  return prisma.monthClosure.create({
+    data: { messId, month, closedById, balancesJson },
+  });
+}
+
+export async function reopenMonth(messId: string, month: string) {
+  const existing = await prisma.monthClosure.findUnique({
+    where: { messId_month: { messId, month } },
+  });
+  if (!existing) {
+    throw new ApiError(404, `Month ${month} is not closed`);
+  }
+  await prisma.monthClosure.delete({
+    where: { messId_month: { messId, month } },
+  });
 }
 
 export async function getUserBalance(messId: string, userId: string, month: string) {

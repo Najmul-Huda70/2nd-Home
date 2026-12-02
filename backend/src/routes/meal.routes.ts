@@ -11,7 +11,8 @@ router.use(authenticate);
 router.get("/", asyncHandler(mealController.getMeals));
 router.get("/all", requireRole("MANAGER"), asyncHandler(mealController.getAllMeals));
 
-// Write: Manager only
+// Write: Member self-service (today/future) + Manager (any date/member)
+router.post("/self", asyncHandler(mealController.upsertSelfMeal));
 router.post("/", requireRole("MANAGER"), asyncHandler(mealController.upsertMeal));
 
 export default router;

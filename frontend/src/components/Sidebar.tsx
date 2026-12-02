@@ -10,6 +10,7 @@ const NAV_ITEMS = [
   { href: "/dashboard/expenses", label: "Expenses", managerOnly: false },
   { href: "/dashboard/deposits", label: "Deposits", managerOnly: false },
   { href: "/dashboard/members", label: "Members", managerOnly: true },
+  { href: "/dashboard/billing", label: "Billing", managerOnly: true },
 ];
 
 export default function Sidebar() {
@@ -46,6 +47,18 @@ export default function Sidebar() {
               </Link>
             );
           }
+        )}
+        {user?.isSuperAdmin && (
+          <Link
+            href="/dashboard/admin"
+            className={`block rounded-card px-3.5 py-2.5 text-sm font-medium transition-colors ${
+              pathname.startsWith("/dashboard/admin")
+                ? "bg-paper text-ink"
+                : "text-turmeric hover:bg-white/10"
+            }`}
+          >
+            Platform Admin
+          </Link>
         )}
       </nav>
 

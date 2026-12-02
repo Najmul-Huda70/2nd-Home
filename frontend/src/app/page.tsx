@@ -1,8 +1,170 @@
-import { redirect } from "next/navigation";
+import Link from "next/link";
 import { cookies } from "next/headers";
+import { redirect } from "next/navigation";
+import DemoButtons from "@/components/DemoButtons";
 
-export default async function RootPage() {
+const FEATURES = [
+  {
+    title: "Multi-mess workspaces",
+    desc: "Create a mess in seconds and invite roommates with a single invite code. Every mess ledger stays strictly isolated.",
+  },
+  {
+    title: "Automatic meal-rate math",
+    desc: "Bazaar expenses feed the meal rate while rent, utility, and chef salary split evenly across approved members.",
+  },
+  {
+    title: "Member self-meal toggle",
+    desc: "Members can update their own meals for today and upcoming days so the Manager spends less time chasing counts.",
+  },
+  {
+    title: "Month lock & carry-forward",
+    desc: "Lock closed months to prevent edits and automatically carry closing balances forward into next month's ledger.",
+  },
+  {
+    title: "CSV & Print/PDF reports",
+    desc: "Export clean monthly balance sheets to CSV or print/save as PDF for transparent end-of-month settlement.",
+  },
+  {
+    title: "Manager role handover",
+    desc: "Rotating responsibility next month? Hand over the Manager role to any approved member in one click.",
+  },
+];
+
+export default async function LandingPage() {
   const cookieStore = await cookies();
   const token = cookieStore.get("2nd_home_token")?.value;
-  redirect(token ? "/dashboard" : "/login");
+  if (token) {
+    redirect("/dashboard");
+  }
+
+  return (
+    <div className="min-h-screen bg-paper text-ink">
+      <header className="max-w-5xl mx-auto px-6 py-6 flex items-center justify-between">
+        <div className="flex items-baseline gap-2.5">
+          <span className="font-display text-2xl text-ink">2nd Home</span>
+          <span className="text-xs uppercase tracking-widest text-muted">Mess Ledger</span>
+        </div>
+        <div className="flex items-center gap-3">
+          <Link
+            href="/login"
+            className="text-sm font-medium text-ink hover:text-teal-deep transition-colors px-3 py-2"
+          >
+            Sign in
+          </Link>
+          <Link
+            href="/register"
+            className="rounded-card bg-ink text-paper text-sm font-medium px-4 py-2 hover:bg-ink-soft transition-colors"
+          >
+            Start free
+          </Link>
+        </div>
+      </header>
+
+      <main className="max-w-5xl mx-auto px-6 pt-10 pb-20">
+        <section className="ledger-card p-8 sm:p-12 mb-12">
+          <p className="text-xs uppercase tracking-widest text-muted mb-3">
+            Built for bachelor messes &amp; student hostels
+          </p>
+          <h1 className="font-display text-4xl sm:text-5xl text-ink leading-tight max-w-2xl mb-5">
+            Replace the messy paper notebook with a shared digital ledger.
+          </h1>
+          <p className="text-base sm:text-lg text-ink-soft max-w-2xl mb-8">
+            Track daily meals, bazaar expenses, shared house rent, and member deposits in one
+            place—with instant meal-rate calculation and zero end-of-month arguments.
+          </p>
+
+          <div className="flex flex-wrap items-center gap-3 mb-8">
+            <Link
+              href="/register"
+              className="rounded-card bg-ink text-paper px-6 py-3 text-sm font-medium hover:bg-ink-soft transition-colors"
+            >
+              Create your mess free
+            </Link>
+            <Link
+              href="/login"
+              className="rounded-card border border-paper-line bg-white/70 px-6 py-3 text-sm font-medium text-ink hover:border-teal transition-colors"
+            >
+              Log in to existing mess
+            </Link>
+          </div>
+
+          <div className="max-w-sm">
+            <DemoButtons />
+          </div>
+        </section>
+
+        <section className="mb-14">
+          <p className="text-xs uppercase tracking-widest text-muted mb-2">Features</p>
+          <h2 className="font-display text-3xl text-ink mb-6">
+            Everything a mess manager needs
+          </h2>
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+            {FEATURES.map((f) => (
+              <div key={f.title} className="ledger-card p-6">
+                <h3 className="font-display text-lg text-ink mb-2">{f.title}</h3>
+                <p className="text-sm text-ink-soft leading-relaxed">{f.desc}</p>
+              </div>
+            ))}
+          </div>
+        </section>
+
+        <section>
+          <p className="text-xs uppercase tracking-widest text-muted mb-2">Pricing</p>
+          <h2 className="font-display text-3xl text-ink mb-6">Simple, transparent plans</h2>
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-6">
+            <div className="ledger-card p-7 flex flex-col justify-between">
+              <div>
+                <p className="text-xs uppercase tracking-widest text-muted mb-1">Starter</p>
+                <h3 className="font-display text-2xl text-ink mb-2">Free</h3>
+                <p className="font-mono text-3xl font-semibold text-ink mb-4">
+                  ৳0 <span className="text-sm font-normal text-muted">/ month</span>
+                </p>
+                <ul className="space-y-2 text-sm text-ink-soft mb-6">
+                  <li>• Up to 8 approved members</li>
+                  <li>• Meal rate &amp; shared expense ledger</li>
+                  <li>• Member self-meal toggle</li>
+                  <li>• CSV &amp; Print/PDF monthly reports</li>
+                </ul>
+              </div>
+              <Link
+                href="/register"
+                className="block text-center rounded-card border border-paper-line bg-white/70 py-2.5 text-sm font-medium text-ink hover:border-teal transition-colors"
+              >
+                Start for free
+              </Link>
+            </div>
+
+            <div className="ledger-card p-7 border-turmeric-deep/40 flex flex-col justify-between">
+              <div>
+                <p className="text-xs uppercase tracking-widest text-turmeric-deep mb-1">
+                  Growing messes
+                </p>
+                <h3 className="font-display text-2xl text-ink mb-2">Pro</h3>
+                <p className="font-mono text-3xl font-semibold text-ink mb-4">
+                  ৳199 <span className="text-sm font-normal text-muted">/ month per mess</span>
+                </p>
+                <ul className="space-y-2 text-sm text-ink-soft mb-6">
+                  <li>• Unlimited approved members</li>
+                  <li>• Month lock &amp; automatic carry-forward</li>
+                  <li>• Easy bKash &amp; Nagad payment</li>
+                  <li>• Priority support</li>
+                </ul>
+              </div>
+              <Link
+                href="/register"
+                className="block text-center rounded-card bg-ink text-paper py-2.5 text-sm font-medium hover:bg-ink-soft transition-colors"
+              >
+                Create mess &amp; upgrade anytime
+              </Link>
+            </div>
+          </div>
+        </section>
+      </main>
+
+      <footer className="border-t border-paper-line py-6 text-center text-xs text-muted">
+        2nd Home · Digital mess ledger · Hosted on{" "}
+        <span className="font-mono">2nd-home.najmul70.me</span>
+      </footer>
+    </div>
+  );
 }

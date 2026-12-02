@@ -1,5 +1,6 @@
 import prisma from "../lib/prisma.js";
 import { ApiError } from "../utils/apiError.js";
+import { assertMonthOpen } from "./monthLock.service.js";
 
 interface CreateDepositInput {
   messId: string;
@@ -12,6 +13,7 @@ interface CreateDepositInput {
 
 export async function createDeposit(input: CreateDepositInput) {
   if (input.amount <= 0) throw new ApiError(400, "Deposit amount must be greater than 0");
+  await assertMonthOpen(input.messId, input.date);
 
   const target = await prisma.user.findUnique({ where: { id: input.userId } });
   if (!target || target.messId !== input.messId || target.status !== "APPROVED") {

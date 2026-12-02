@@ -1,4 +1,5 @@
 import { NextFunction, Request, Response } from "express";
+import prisma from "../lib/prisma.js";
 import { ApiError } from "../utils/apiError.js";
 import { JwtPayload, verifyToken } from "../utils/jwt.js";
 
@@ -51,4 +52,23 @@ export function requireRole(...roles: Array<"MANAGER" | "MEMBER">) {
     }
     next();
   };
+}
+
+/** Restricts a route to platform Super Admins (isSuperAdmin = true). */
+export async function requireSuperAdmin(
+  req: Request,
+  _res: Response,
+  next: NextFunction
+) {
+  if (!req.user) {
+    throw new ApiError(401, "Authentication required");
+  }
+  const user = await prisma.user.findUnique({
+    where: { id: req.user.userId },
+    select: { isSuperAdmin: true },
+  });
+  if (!user?.isSuperAdmin) {
+    throw new ApiError(403, "Super Admin access required");
+  }
+  next();
 }

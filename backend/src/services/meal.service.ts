@@ -1,5 +1,6 @@
 import prisma from "../lib/prisma.js";
 import { ApiError } from "../utils/apiError.js";
+import { assertMonthOpen } from "./monthLock.service.js";
 
 interface UpsertMealInput {
   messId: string;
@@ -14,6 +15,8 @@ interface UpsertMealInput {
 /** Manager-only: create or update a member's meal count for a given date. */
 export async function upsertMeal(input: UpsertMealInput) {
   const { messId, userId, date, breakfast, lunch, dinner, recordedBy } = input;
+
+  await assertMonthOpen(messId, date);
 
   const target = await prisma.user.findUnique({ where: { id: userId } });
   if (!target || target.messId !== messId || target.status !== "APPROVED") {

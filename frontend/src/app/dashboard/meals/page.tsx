@@ -65,13 +65,22 @@ export default function MealsPage() {
     setSaving(true);
     setError(null);
     try {
-      await api.post("/meals", {
-        userId: form.userId,
-        date: form.date,
-        breakfast: Number(form.breakfast),
-        lunch: Number(form.lunch),
-        dinner: Number(form.dinner),
-      });
+      if (isManager) {
+        await api.post("/meals", {
+          userId: form.userId,
+          date: form.date,
+          breakfast: Number(form.breakfast),
+          lunch: Number(form.lunch),
+          dinner: Number(form.dinner),
+        });
+      } else {
+        await api.post("/meals/self", {
+          date: form.date,
+          breakfast: Number(form.breakfast),
+          lunch: Number(form.lunch),
+          dinner: Number(form.dinner),
+        });
+      }
       loadMeals();
     } catch (err) {
       setError(err instanceof ApiRequestError ? err.message : "Couldn't save the entry.");
@@ -95,29 +104,38 @@ export default function MealsPage() {
         />
       </div>
 
-      {isManager && (
+      {user && (
         <form
           onSubmit={handleSubmit}
           className="ledger-card p-6 mb-6 grid grid-cols-2 sm:grid-cols-6 gap-3 items-end"
         >
-          <div className="col-span-2 sm:col-span-2">
-            <label className="block text-xs text-muted mb-1.5">Member</label>
-            <select
-              value={form.userId}
-              onChange={(e) => setForm({ ...form, userId: e.target.value })}
-              className="w-full rounded-card border border-paper-line bg-white/70 px-3 py-2 text-sm"
-            >
-              {members.map((m) => (
-                <option key={m.id} value={m.id}>
-                  {m.name}
-                </option>
-              ))}
-            </select>
-          </div>
+          {isManager ? (
+            <div className="col-span-2 sm:col-span-2">
+              <label className="block text-xs text-muted mb-1.5">Member</label>
+              <select
+                value={form.userId}
+                onChange={(e) => setForm({ ...form, userId: e.target.value })}
+                className="w-full rounded-card border border-paper-line bg-white/70 px-3 py-2 text-sm"
+              >
+                {members.map((m) => (
+                  <option key={m.id} value={m.id}>
+                    {m.name}
+                  </option>
+                ))}
+              </select>
+            </div>
+          ) : (
+            <div className="col-span-2 sm:col-span-2 flex items-center">
+              <p className="text-xs text-muted">
+                Toggle your own meals for <strong>today or upcoming days</strong>.
+              </p>
+            </div>
+          )}
           <div>
             <label className="block text-xs text-muted mb-1.5">Date</label>
             <input
               type="date"
+              min={isManager ? undefined : today()}
               value={form.date}
               onChange={(e) => setForm({ ...form, date: e.target.value })}
               className="w-full rounded-card border border-paper-line bg-white/70 px-3 py-2 text-sm font-mono"

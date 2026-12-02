@@ -28,16 +28,36 @@ enum ExpenseType {
   OTHER
 }
 
-model Mess {
-  id         String    @id @default(cuid())
-  name       String
-  inviteCode String    @unique
-  isDemo     Boolean   @default(false)
+enum MessPlan {
+  FREE
+  PRO
+}
 
-  users      User[]
-  meals      Meal[]
-  deposits   Deposit[]
-  expenses   Expense[]
+enum PaymentMethod {
+  BKASH
+  NAGAD
+}
+
+enum PaymentStatus {
+  PENDING
+  APPROVED
+  REJECTED
+}
+
+model Mess {
+  id              String           @id @default(cuid())
+  name            String
+  inviteCode      String           @unique
+  isDemo          Boolean          @default(false)
+  plan            MessPlan         @default(FREE)
+  proExpiresAt    DateTime?
+
+  users           User[]
+  meals           Meal[]
+  deposits        Deposit[]
+  expenses        Expense[]
+  monthClosures   MonthClosure[]
+  paymentRequests PaymentRequest[]
 
   createdAt  DateTime  @default(now())
   updatedAt  DateTime  @updatedAt
@@ -52,9 +72,10 @@ model User {
   name      String
   email     String        @unique
   password  String
-  role      Role          @default(MEMBER)
-  status    AccountStatus @default(PENDING)
-  isDemo    Boolean       @default(false)
+  role         Role          @default(MEMBER)
+  status       AccountStatus @default(PENDING)
+  isDemo       Boolean       @default(false)
+  isSuperAdmin Boolean       @default(false)
 
   meals     Meal[]
   deposits  Deposit[]
@@ -129,4 +150,35 @@ model Expense {
 
   @@index([messId, date])
   @@map("expenses")
+}
+
+model MonthClosure {
+  id           String   @id @default(cuid())
+  messId       String
+  mess         Mess     @relation(fields: [messId], references: [id], onDelete: Cascade)
+  month        String
+  closedById   String
+  balancesJson Json
+  closedAt     DateTime @default(now())
+
+  @@unique([messId, month])
+  @@map("month_closures")
+}
+
+model PaymentRequest {
+  id            String        @id @default(cuid())
+  messId        String
+  mess          Mess          @relation(fields: [messId], references: [id], onDelete: Cascade)
+  requestedById String
+  method        PaymentMethod
+  senderNumber  String
+  transactionId String        @unique
+  amount        Int           @default(199)
+  months        Int           @default(1)
+  status        PaymentStatus @default(PENDING)
+  reviewedAt    DateTime?
+  createdAt     DateTime      @default(now())
+
+  @@index([messId, status])
+  @@map("payment_requests")
 }

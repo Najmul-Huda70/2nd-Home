@@ -39,8 +39,12 @@ export function proxy(req: NextRequest) {
       );
     }
 
-    // Manager-only section
-    if (pathname.startsWith("/dashboard/members") && payload.role !== "MANAGER") {
+    // Manager-only sections
+    if (
+      (pathname.startsWith("/dashboard/members") ||
+        pathname.startsWith("/dashboard/billing")) &&
+      payload.role !== "MANAGER"
+    ) {
       return NextResponse.redirect(new URL("/dashboard", req.url));
     }
   }

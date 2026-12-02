@@ -1,5 +1,6 @@
 import prisma from "../lib/prisma.js";
 import { ApiError } from "../utils/apiError.js";
+import { FREE_MEMBER_LIMIT, isMessProActive } from "./billing.service.js";
 
 export async function getUserById(id: string) {
   return prisma.user.findUnique({
@@ -11,6 +12,7 @@ export async function getUserById(id: string) {
       email: true,
       role: true,
       status: true,
+      isSuperAdmin: true,
       createdAt: true,
       mess: { select: { id: true, name: true, inviteCode: true } },
     },
@@ -42,6 +44,23 @@ export async function decideJoinRequest(
   if (!user || user.messId !== messId) throw new ApiError(404, "User not found");
   if (user.status !== "PENDING") {
     throw new ApiError(400, "This request has already been decided");
+  }
+
+  if (decision === "APPROVED") {
+    const [mess, approvedCount] = await Promise.all([
+      prisma.mess.findUnique({
+        where: { id: messId },
+        select: { plan: true, proExpiresAt: true },
+      }),
+      prisma.user.count({ where: { messId, status: "APPROVED" } }),
+    ]);
+
+    if (mess && !isMessProActive(mess) && approvedCount >= FREE_MEMBER_LIMIT) {
+      throw new ApiError(
+        403,
+        `Free plan supports up to ${FREE_MEMBER_LIMIT} approved members. Upgrade to Pro in Billing to approve more.`
+      );
+    }
   }
 
   return prisma.user.update({

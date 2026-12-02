@@ -30,3 +30,25 @@ export async function getMyBalance(req: Request, res: Response) {
 
   res.json({ success: true, data: balance });
 }
+
+/** Manager only: lock a month and snapshot closing balances for carry-forward */
+export async function closeMonth(req: Request, res: Response) {
+  const month = (req.body?.month as string) || currentMonth();
+  if (!/^\d{4}-\d{2}$/.test(month)) {
+    throw new ApiError(400, "month must be in YYYY-MM format");
+  }
+
+  const closure = await calc.closeMonth(req.user!.messId, month, req.user!.userId);
+  res.status(201).json({ success: true, message: `Month ${month} locked`, data: closure });
+}
+
+/** Manager only: unlock a previously closed month */
+export async function reopenMonth(req: Request, res: Response) {
+  const month = (req.body?.month as string) || currentMonth();
+  if (!/^\d{4}-\d{2}$/.test(month)) {
+    throw new ApiError(400, "month must be in YYYY-MM format");
+  }
+
+  await calc.reopenMonth(req.user!.messId, month);
+  res.json({ success: true, message: `Month ${month} reopened` });
+}

@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { api } from "@/lib/api";
+import { api, ApiRequestError } from "@/lib/api";
 import { useCurrentUser } from "@/components/CurrentUserContext";
 import StatCard from "@/components/StatCard";
 import type { MessSummary, PendingRequest } from "@/lib/types";
@@ -21,17 +21,70 @@ export default function OverviewPage() {
   const [summary, setSummary] = useState<MessSummary | null>(null);
   const [pending, setPending] = useState<PendingRequest[]>([]);
   const [loading, setLoading] = useState(true);
+  const [lockError, setLockError] = useState<string | null>(null);
+  const [locking, setLocking] = useState(false);
 
-  useEffect(() => {
-    // setLoading(true) before an async fetch is the intended loading-state
-    // pattern here, not a cascading-render bug.
-    // eslint-disable-next-line react-hooks/set-state-in-effect
+  function loadSummary() {
     setLoading(true);
     api
       .get<MessSummary>(`/summary?month=${month}`)
       .then(setSummary)
       .finally(() => setLoading(false));
+  }
+
+  useEffect(() => {
+    // setLoading(true) before an async fetch is the intended loading-state
+    // pattern here, not a cascading-render bug.
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    loadSummary();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [month]);
+
+  async function toggleMonthLock() {
+    if (!summary) return;
+    setLocking(true);
+    setLockError(null);
+    try {
+      await api.post(summary.isClosed ? "/summary/reopen" : "/summary/close", { month });
+      loadSummary();
+    } catch (err) {
+      setLockError(err instanceof ApiRequestError ? err.message : "Could not update month lock.");
+    } finally {
+      setLocking(false);
+    }
+  }
+
+  function exportCsv() {
+    if (!summary) return;
+    const headers = [
+      "Member",
+      "Opening Balance",
+      "Meals",
+      "Meal Cost",
+      "Shared Charge",
+      "Total Cost",
+      "Deposit",
+      "Closing Balance",
+    ];
+    const rows = summary.perMember.map((m) => [
+      `"${m.name.replace(/"/g, '""')}"`,
+      m.openingBalance.toFixed(2),
+      m.meals,
+      m.mealCost.toFixed(2),
+      m.sharedFixedCharge.toFixed(2),
+      m.totalCost.toFixed(2),
+      m.deposit.toFixed(2),
+      m.balance.toFixed(2),
+    ]);
+    const csv = [headers.join(","), ...rows.map((r) => r.join(","))].join("\n");
+    const blob = new Blob([csv], { type: "text/csv;charset=utf-8;" });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = `2nd-home-${month}-ledger.csv`;
+    a.click();
+    URL.revokeObjectURL(url);
+  }
 
   useEffect(() => {
     if (user?.role === "MANAGER") {
@@ -43,20 +96,71 @@ export default function OverviewPage() {
 
   return (
     <div>
-      <div className="flex items-start justify-between mb-8">
+      <div className="flex flex-wrap items-start justify-between gap-4 mb-8">
         <div>
           <p className="text-xs uppercase tracking-widest text-muted mb-1">Overview</p>
           <h1 className="font-display text-3xl text-ink">
             {user ? `Good to see you, ${user.name.split(" ")[0]}` : "Overview"}
           </h1>
         </div>
-        <input
-          type="month"
-          value={month}
-          onChange={(e) => setMonth(e.target.value)}
-          className="rounded-card border border-paper-line bg-white/70 px-3 py-2 text-sm text-ink font-mono"
-        />
+        <div className="flex flex-wrap items-center gap-2 print:hidden">
+          {summary && (
+            <>
+              <button
+                type="button"
+                onClick={exportCsv}
+                className="rounded-card border border-paper-line bg-white/70 px-3 py-2 text-sm text-ink hover:border-teal transition-colors"
+              >
+                Export CSV
+              </button>
+              <button
+                type="button"
+                onClick={() => window.print()}
+                className="rounded-card border border-paper-line bg-white/70 px-3 py-2 text-sm text-ink hover:border-teal transition-colors"
+              >
+                Print / PDF
+              </button>
+              {user?.role === "MANAGER" && (
+                <button
+                  type="button"
+                  disabled={locking}
+                  onClick={toggleMonthLock}
+                  className={`rounded-card px-3 py-2 text-sm font-medium transition-colors disabled:opacity-60 ${
+                    summary.isClosed
+                      ? "border border-turmeric-deep/40 bg-turmeric-soft/50 text-ink"
+                      : "bg-ink text-paper hover:bg-ink-soft"
+                  }`}
+                >
+                  {locking
+                    ? "Updating…"
+                    : summary.isClosed
+                      ? "Reopen month"
+                      : "Lock month"}
+                </button>
+              )}
+            </>
+          )}
+          <input
+            type="month"
+            value={month}
+            onChange={(e) => setMonth(e.target.value)}
+            className="rounded-card border border-paper-line bg-white/70 px-3 py-2 text-sm text-ink font-mono"
+          />
+        </div>
       </div>
+
+      {lockError && (
+        <div className="mb-6 rounded-card bg-brick-soft/40 border border-brick/30 text-ink text-sm px-4 py-3">
+          {lockError}
+        </div>
+      )}
+
+      {summary?.isClosed && (
+        <div className="mb-6 rounded-card bg-turmeric-soft/40 border border-turmeric-deep/30 px-5 py-3 text-sm text-ink">
+          <strong>{month} is locked.</strong> Closing balances carry forward automatically to the
+          next month.
+        </div>
+      )}
 
       {user?.role === "MANAGER" && pending.length > 0 && (
         <div className="mb-6 rounded-card bg-turmeric-soft/40 border border-turmeric-deep/30 px-5 py-3.5 flex items-center justify-between">
@@ -111,6 +215,7 @@ export default function OverviewPage() {
               <thead>
                 <tr className="text-left text-muted border-b border-paper-line">
                   <th className="px-6 py-2.5 font-medium">Member</th>
+                  <th className="px-3 py-2.5 font-medium text-right">Opening</th>
                   <th className="px-3 py-2.5 font-medium text-right">Meals</th>
                   <th className="px-3 py-2.5 font-medium text-right">Cost</th>
                   <th className="px-3 py-2.5 font-medium text-right">Deposit</th>
@@ -121,6 +226,7 @@ export default function OverviewPage() {
                 {summary.perMember.map((m) => (
                   <tr key={m.userId} className="border-b border-paper-line last:border-0">
                     <td className="px-6 py-3 font-body">{m.name}</td>
+                    <td className="px-3 py-3 text-right text-muted">{money(m.openingBalance)}</td>
                     <td className="px-3 py-3 text-right">{m.meals}</td>
                     <td className="px-3 py-3 text-right">{money(m.totalCost)}</td>
                     <td className="px-3 py-3 text-right">{money(m.deposit)}</td>

@@ -16,6 +16,7 @@ export interface CurrentUser {
   email: string;
   role: Role;
   status: AccountStatus;
+  isSuperAdmin?: boolean;
   createdAt?: string;
 }
 
@@ -50,6 +51,7 @@ export interface Deposit {
 export interface MemberBalance {
   userId: string;
   name: string;
+  openingBalance: number;
   meals: number;
   mealCost: number;
   sharedFixedCharge: number;
@@ -60,6 +62,8 @@ export interface MemberBalance {
 
 export interface MessSummary {
   month: string;
+  isClosed: boolean;
+  closedAt: string | null;
   totalMeals: number;
   bazaarTotal: number;
   fixedChargesTotal: number;
@@ -67,6 +71,52 @@ export interface MessSummary {
   mealRate: number;
   memberCount: number;
   perMember: MemberBalance[];
+}
+
+export type MessPlan = "FREE" | "PRO";
+export type PaymentMethod = "BKASH" | "NAGAD";
+export type PaymentStatus = "PENDING" | "APPROVED" | "REJECTED";
+
+export interface PaymentRequestItem {
+  id: string;
+  messId: string;
+  method: PaymentMethod;
+  senderNumber: string;
+  transactionId: string;
+  amount: number;
+  months: number;
+  status: PaymentStatus;
+  createdAt: string;
+  mess?: { id: string; name: string };
+}
+
+export interface BillingOverview {
+  plan: MessPlan;
+  proExpiresAt: string | null;
+  monthlyPriceBdt: number;
+  memberLimit: number | null;
+  approvedMembers: number;
+  paymentRequests: PaymentRequestItem[];
+}
+
+export interface AdminOverview {
+  stats: {
+    totalMesses: number;
+    totalUsers: number;
+    approvedUsers: number;
+    pendingUsers: number;
+  };
+  messes: Array<{
+    id: string;
+    name: string;
+    inviteCode: string;
+    isDemo: boolean;
+    plan: MessPlan;
+    proExpiresAt: string | null;
+    createdAt: string;
+    _count: { users: number; meals: number; expenses: number };
+  }>;
+  payments: PaymentRequestItem[];
 }
 
 export interface PendingRequest {
