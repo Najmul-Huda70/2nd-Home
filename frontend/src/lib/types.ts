@@ -42,10 +42,18 @@ export interface Expense {
 export interface Deposit {
   id: string;
   userId: string;
+  columnName: string;
   amount: number;
   date: string;
   note?: string | null;
   user?: { id: string; name: string };
+}
+
+export interface DepositMatrixResponse {
+  cycle: MessCycle;
+  members: Array<{ id: string; name: string; role: Role }>;
+  deposits: Deposit[];
+  openingBalances: Record<string, number>;
 }
 
 export interface MemberBalance {
@@ -99,8 +107,9 @@ export interface PaymentRequestItem {
   id: string;
   messId: string;
   method: PaymentMethod;
-  senderNumber: string;
-  transactionId: string;
+  referenceCode: string;
+  senderNumber?: string | null;
+  transactionId?: string | null;
   amount: number;
   months: number;
   status: PaymentStatus;
@@ -111,6 +120,7 @@ export interface PaymentRequestItem {
 export interface BillingOverview {
   plan: MessPlan;
   proExpiresAt: string | null;
+  paymentRef: string;
   monthlyPriceBdt: number;
   memberLimit: number | null;
   approvedMembers: number;

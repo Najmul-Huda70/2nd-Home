@@ -1,38 +1,24 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { Plus } from "lucide-react";
 import { api, ApiRequestError } from "@/lib/api";
 import { useCurrentUser } from "@/components/CurrentUserContext";
-import CycleSelect from "@/components/CycleSelect";
 import MealMatrixTable, { type MemberPointRow } from "@/components/MealMatrixTable";
-import { Button } from "@/components/ui/button";
-import { ActionTooltip } from "@/components/ui/tooltip";
-import type { MealMatrixResponse, MessCycle } from "@/lib/types";
-
-function today() {
-  return new Date().toISOString().slice(0, 10);
-}
+import type { MealMatrixResponse } from "@/lib/types";
 
 export default function MealsPage() {
   const { user } = useCurrentUser();
   const isManager = user?.role === "MANAGER";
 
-  const [cycles, setCycles] = useState<MessCycle[]>([]);
-  const [cycleId, setCycleId] = useState("");
   const [matrix, setMatrix] = useState<MealMatrixResponse | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
-  const [newDate, setNewDate] = useState(today());
-  const [addingDate, setAddingDate] = useState(false);
 
-  const loadMatrix = useCallback(async (targetCycleId: string) => {
+  const loadMatrix = useCallback(async () => {
     setLoading(true);
     setError(null);
     try {
-      const data = await api.get<MealMatrixResponse>(
-        targetCycleId ? `/meals/matrix?cycleId=${targetCycleId}` : "/meals/matrix"
-      );
+      const data = await api.get<MealMatrixResponse>("/meals/matrix");
       setMatrix(data);
     } catch (err) {
       setError(err instanceof ApiRequestError ? err.message : "Couldn't load meals.");
@@ -42,18 +28,10 @@ export default function MealsPage() {
   }, []);
 
   useEffect(() => {
-    api.get<MessCycle[]>("/summary/cycles").then((list) => {
-      setCycles(list);
-      const activeId = list.find((c) => c.status === "OPEN")?.id ?? list[0]?.id ?? "";
-      setCycleId(activeId);
-    });
-  }, []);
-
-  useEffect(() => {
-    if (!user || !cycleId) return;
+    if (!user) return;
     // eslint-disable-next-line react-hooks/set-state-in-effect
-    loadMatrix(cycleId);
-  }, [cycleId, user, loadMatrix]);
+    loadMatrix();
+  }, [user, loadMatrix]);
 
   const { dates, rows, dailyTotals, grandTotal } = useMemo(() => {
     if (!matrix) {
@@ -109,18 +87,14 @@ export default function MealsPage() {
     };
   }, [matrix]);
 
-  async function handleAddDateRow(e: React.FormEvent) {
-    e.preventDefault();
-    if (!newDate) return;
-    setAddingDate(true);
+  async function handleAddDate(date: string) {
     setError(null);
     try {
-      await api.post("/meals/date", { date: newDate });
-      await loadMatrix(cycleId);
+      await api.post("/meals/date", { date });
+      await loadMatrix();
     } catch (err) {
       setError(err instanceof ApiRequestError ? err.message : "Couldn't add date.");
-    } finally {
-      setAddingDate(false);
+      throw err;
     }
   }
 
@@ -132,7 +106,7 @@ export default function MealsPage() {
       await Promise.all(
         updatesByDate.map((u) => api.put("/meals/date", { date: u.date, entries: u.entries }))
       );
-      await loadMatrix(cycleId);
+      await loadMatrix();
     } catch (err) {
       setError(err instanceof ApiRequestError ? err.message : "Couldn't save changes.");
       throw err;
@@ -143,46 +117,28 @@ export default function MealsPage() {
     setError(null);
     try {
       await api.delete(`/meals/date/${date}`);
-      await loadMatrix(cycleId);
+      await loadMatrix();
     } catch (err) {
       setError(err instanceof ApiRequestError ? err.message : "Couldn't delete date.");
     }
   }
 
-  const selectedCycle = cycles.find((c) => c.id === cycleId);
-  const isCycleOpen = selectedCycle?.status !== "CLOSED";
-
   return (
     <div>
-      <header className="flex flex-wrap items-start justify-between gap-4 mb-6">
+      <header className="mb-6">
         <div>
           <p className="text-xs uppercase tracking-widest text-muted mb-1">Meals</p>
           <h1 className="font-display text-3xl text-ink">Meal point ledger</h1>
-        </div>
-
-        <div className="flex flex-wrap items-center gap-2">
-          {isManager && isCycleOpen && (
-            <form onSubmit={handleAddDateRow} className="flex items-center gap-1.5">
-              <input
-                type="date"
-                aria-label="New meal date"
-                value={newDate}
-                onChange={(e) => setNewDate(e.target.value)}
-                className="h-9 rounded-card border border-paper-line bg-white/70 px-3 text-sm font-mono text-ink"
-              />
-              <ActionTooltip label="Add date column (0 points)">
-                <Button
-                  type="submit"
-                  size="icon"
-                  disabled={addingDate}
-                  aria-label="Add date column"
-                >
-                  <Plus className="h-4 w-4" />
-                </Button>
-              </ActionTooltip>
-            </form>
+          {matrix && (
+            <p className="text-xs font-mono text-muted mt-1.5">
+              Cycle #{matrix.cycle.cycleNumber}
+              {matrix.cycle.label ? ` — ${matrix.cycle.label}` : ""} ·{" "}
+              {new Date(matrix.cycle.startDate).toLocaleDateString()} –{" "}
+              {matrix.cycle.endDate
+                ? new Date(matrix.cycle.endDate).toLocaleDateString()
+                : "Present"}
+            </p>
           )}
-          <CycleSelect cycles={cycles} value={cycleId} onChange={setCycleId} />
         </div>
       </header>
 
@@ -195,21 +151,25 @@ export default function MealsPage() {
         </div>
       )}
 
-      {loading || !matrix || !user ? (
+      {!matrix || !user ? (
         <p className="text-muted text-sm">Loading meal point ledger…</p>
       ) : (
-        <MealMatrixTable
-          cycleNumber={matrix.cycle.cycleNumber}
-          isCycleOpen={matrix.cycle.status === "OPEN"}
-          isManager={isManager}
-          currentUserId={user.id}
-          dates={dates}
-          rows={rows}
-          dailyTotals={dailyTotals}
-          grandTotal={grandTotal}
-          onSaveEdits={handleSaveEdits}
-          onDeleteDate={handleDeleteDate}
-        />
+        <div className={loading ? "opacity-80 transition-opacity" : undefined}>
+          <MealMatrixTable
+            key={matrix.cycle.id}
+            cycleNumber={matrix.cycle.cycleNumber}
+            isCycleOpen={matrix.cycle.status === "OPEN"}
+            isManager={isManager}
+            currentUserId={user.id}
+            dates={dates}
+            rows={rows}
+            dailyTotals={dailyTotals}
+            grandTotal={grandTotal}
+            onSaveEdits={handleSaveEdits}
+            onAddDate={handleAddDate}
+            onDeleteDate={handleDeleteDate}
+          />
+        </div>
       )}
     </div>
   );

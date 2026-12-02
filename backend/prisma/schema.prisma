@@ -53,6 +53,7 @@ model Mess {
   id              String           @id @default(cuid())
   name            String
   inviteCode      String           @unique
+  paymentRef      String           @unique
   isDemo          Boolean          @default(false)
   plan            MessPlan         @default(FREE)
   proExpiresAt    DateTime?
@@ -145,17 +146,18 @@ model Meal {
 }
 
 model Deposit {
-  id        String    @id @default(cuid())
-  messId    String
-  mess      Mess      @relation(fields: [messId], references: [id], onDelete: Cascade)
-  cycleId   String
-  cycle     MessCycle @relation(fields: [cycleId], references: [id], onDelete: Cascade)
-  userId    String
-  user      User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  id         String    @id @default(cuid())
+  messId     String
+  mess       Mess      @relation(fields: [messId], references: [id], onDelete: Cascade)
+  cycleId    String
+  cycle      MessCycle @relation(fields: [cycleId], references: [id], onDelete: Cascade)
+  userId     String
+  user       User      @relation(fields: [userId], references: [id], onDelete: Cascade)
 
-  amount    Float
-  date      DateTime @db.Date
-  note      String?
+  columnName String    @default("Cash 1")
+  amount     Float
+  date       DateTime  @db.Date
+  note       String?
 
   recordedBy String?
 
@@ -194,9 +196,10 @@ model PaymentRequest {
   mess          Mess          @relation(fields: [messId], references: [id], onDelete: Cascade)
   requestedById String
   method        PaymentMethod
-  senderNumber  String
-  transactionId String        @unique
-  amount        Int           @default(199)
+  referenceCode String
+  senderNumber  String?
+  transactionId String?
+  amount        Int           @default(100)
   months        Int           @default(1)
   status        PaymentStatus @default(PENDING)
   reviewedAt    DateTime?

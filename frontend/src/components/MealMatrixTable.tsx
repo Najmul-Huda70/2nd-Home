@@ -7,7 +7,7 @@ import {
   getCoreRowModel,
   useReactTable,
 } from "@tanstack/react-table";
-import { Check, ChevronLeft, ChevronRight, Pencil, Trash2, X } from "lucide-react";
+import { Check, ChevronLeft, ChevronRight, Pencil, Plus, Trash2, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card, CardHeader, CardTitle } from "@/components/ui/card";
 import { ActionTooltip } from "@/components/ui/tooltip";
@@ -43,11 +43,16 @@ interface MealMatrixTableProps {
   onSaveEdits: (
     updatesByDate: Array<{ date: string; entries: Array<{ userId: string; points: number }> }>
   ) => Promise<void>;
+  onAddDate: (date: string) => Promise<void>;
   onDeleteDate: (date: string) => Promise<void>;
 }
 
 const DATES_PER_PAGE = 5;
 const columnHelper = createColumnHelper<MemberPointRow>();
+
+function todayIsoDate() {
+  return new Date().toISOString().slice(0, 10);
+}
 
 function formatDate(iso: string) {
   return new Date(`${iso}T00:00:00Z`).toLocaleDateString(undefined, {
@@ -67,6 +72,7 @@ export default function MealMatrixTable({
   dailyTotals,
   grandTotal,
   onSaveEdits,
+  onAddDate,
   onDeleteDate,
 }: MealMatrixTableProps) {
   const [datePage, setDatePage] = useState(0);
@@ -75,6 +81,9 @@ export default function MealMatrixTable({
   const [drafts, setDrafts] = useState<Record<string, string>>({});
   const [saving, setSaving] = useState(false);
   const [deleteTarget, setDeleteTarget] = useState<string | null>(null);
+  const [addOpen, setAddOpen] = useState(false);
+  const [newDate, setNewDate] = useState(todayIsoDate);
+  const [addingDate, setAddingDate] = useState(false);
 
   const totalDatePages = Math.max(1, Math.ceil(dates.length / DATES_PER_PAGE));
   const safeDatePage = Math.min(datePage, totalDatePages - 1);
@@ -263,6 +272,23 @@ export default function MealMatrixTable({
               </div>
             )}
 
+            {isManager && isCycleOpen && !editMode && (
+              <ActionTooltip label="Add date">
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="icon"
+                  aria-label="Add date"
+                  onClick={() => {
+                    setNewDate(todayIsoDate());
+                    setAddOpen(true);
+                  }}
+                >
+                  <Plus className="h-4 w-4" />
+                </Button>
+              </ActionTooltip>
+            )}
+
             {canToggleEdit &&
               (editMode ? (
                 <>
@@ -415,6 +441,55 @@ export default function MealMatrixTable({
               Delete date
             </AlertDialogAction>
           </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
+
+      <AlertDialog open={addOpen} onOpenChange={setAddOpen}>
+        <AlertDialogContent>
+          <form
+            onSubmit={async (e) => {
+              e.preventDefault();
+              if (!newDate) return;
+              setAddingDate(true);
+              try {
+                await onAddDate(newDate);
+                setAddOpen(false);
+              } finally {
+                setAddingDate(false);
+              }
+            }}
+          >
+            <AlertDialogHeader>
+              <AlertDialogTitle>Add meal date</AlertDialogTitle>
+              <AlertDialogDescription>
+                Select a date to add a new column with 0 points for all approved members.
+              </AlertDialogDescription>
+            </AlertDialogHeader>
+            <div className="mt-4">
+              <label
+                htmlFor="add-meal-date-input"
+                className="block text-xs uppercase tracking-widest text-muted mb-1.5"
+              >
+                Date
+              </label>
+              <input
+                id="add-meal-date-input"
+                type="date"
+                required
+                value={newDate}
+                onChange={(e) => setNewDate(e.target.value)}
+                className="w-full h-10 rounded-card border border-paper-line bg-white/70 px-3 text-sm font-mono text-ink focus:border-teal outline-hidden"
+              />
+            </div>
+            <AlertDialogFooter>
+              <AlertDialogCancel type="button" disabled={addingDate}>
+                Cancel
+              </AlertDialogCancel>
+              <Button type="submit" disabled={addingDate || !newDate}>
+                {addingDate ? "Adding…" : "Add date"}
+              </Button>
+            </AlertDialogFooter>
+          </form>
         </AlertDialogContent>
       </AlertDialog>
     </>

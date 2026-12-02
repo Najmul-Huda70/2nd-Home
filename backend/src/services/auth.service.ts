@@ -3,6 +3,7 @@ import prisma from "../lib/prisma.js";
 import { ApiError } from "../utils/apiError.js";
 import { signToken } from "../utils/jwt.js";
 import { comparePassword, hashPassword } from "../utils/password.js";
+import { generateUniquePaymentRef } from "./billing.service.js";
 
 export interface RegisterInput {
   name: string;
@@ -40,10 +41,13 @@ export async function registerUser(input: RegisterInput) {
       throw new ApiError(400, "Mess name is required to create a new mess");
     }
 
-    const code = await generateUniqueInviteCode();
+    const [code, paymentRef] = await Promise.all([
+      generateUniqueInviteCode(),
+      generateUniquePaymentRef(),
+    ]);
     const { user, mess } = await prisma.$transaction(async (tx) => {
       const createdMess = await tx.mess.create({
-        data: { name: cleanMessName, inviteCode: code },
+        data: { name: cleanMessName, inviteCode: code, paymentRef },
         select: MESS_SELECT,
       });
 

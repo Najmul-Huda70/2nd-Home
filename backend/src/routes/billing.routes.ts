@@ -19,20 +19,15 @@ router.post(
   "/upgrade",
   requireRole("MANAGER"),
   asyncHandler(async (req: Request, res: Response) => {
-    const { method, senderNumber, transactionId, months = 1 } = req.body ?? {};
+    const { method, months = 3 } = req.body ?? {};
     if (method !== "BKASH" && method !== "NAGAD") {
       throw new ApiError(400, 'method must be "BKASH" or "NAGAD"');
-    }
-    if (!senderNumber || !transactionId) {
-      throw new ApiError(400, "senderNumber and transactionId are required");
     }
 
     const request = await billingService.submitUpgradeRequest({
       messId: req.user!.messId,
       requestedById: req.user!.userId,
       method,
-      senderNumber: String(senderNumber),
-      transactionId: String(transactionId),
       months: Number(months),
     });
 

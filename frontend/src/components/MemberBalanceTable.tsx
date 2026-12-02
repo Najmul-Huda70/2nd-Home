@@ -36,9 +36,6 @@ function MemberBalanceTable({ cycleNumber, members }: MemberBalanceTableProps) {
                   Member
                 </th>
                 <th scope="col" className="px-3 py-2.5 font-medium text-right">
-                  Opening
-                </th>
-                <th scope="col" className="px-3 py-2.5 font-medium text-right">
                   Meals
                 </th>
                 <th scope="col" className="px-3 py-2.5 font-medium text-right">
@@ -56,10 +53,11 @@ function MemberBalanceTable({ cycleNumber, members }: MemberBalanceTableProps) {
               {members.map((m) => (
                 <tr key={m.userId} className="border-b border-paper-line last:border-0">
                   <td className="pl-6 pr-3 py-3 font-body">{m.name}</td>
-                  <td className="px-3 py-3 text-right text-muted">{money(m.openingBalance)}</td>
                   <td className="px-3 py-3 text-right">{m.meals}</td>
                   <td className="px-3 py-3 text-right">{money(m.totalCost)}</td>
-                  <td className="px-3 py-3 text-right">{money(m.deposit)}</td>
+                  <td className="px-3 py-3 text-right">
+                    {money(m.openingBalance + m.deposit)}
+                  </td>
                   <td
                     className={`pl-3 pr-6 py-3 text-right font-medium ${
                       m.balance >= 0 ? "text-teal-deep" : "text-brick"

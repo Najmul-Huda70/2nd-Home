@@ -84,34 +84,36 @@ body {
 
 /* Signature element: a page torn from a mess ledger book — used on the
    dashboard hero and any card summarizing money/meals. */
-.ledger-card {
-  position: relative;
-  background-color: #f4efe1;
-  background-image: repeating-linear-gradient(
-    to bottom,
-    transparent,
-    transparent 27px,
-    rgba(30, 36, 32, 0.08) 28px
-  );
-  background-position: 0 6px;
-  border: 1px solid #dcd2b4;
-  border-radius: 10px;
-  box-shadow: 0 1px 2px rgba(30, 36, 32, 0.06), 0 8px 24px -12px rgba(30, 36, 32, 0.18);
-}
+@layer components {
+  .ledger-card {
+    position: relative;
+    background-color: #f4efe1;
+    background-image: repeating-linear-gradient(
+      to bottom,
+      transparent,
+      transparent 27px,
+      rgba(30, 36, 32, 0.08) 28px
+    );
+    background-position: 0 6px;
+    border: 1px solid #dcd2b4;
+    border-radius: 10px;
+    box-shadow: 0 1px 2px rgba(30, 36, 32, 0.06), 0 8px 24px -12px rgba(30, 36, 32, 0.18);
+  }
 
-.ledger-card::before {
-  content: "";
-  position: absolute;
-  top: 0;
-  bottom: 0;
-  left: 14px;
-  width: 1px;
-  background-color: rgba(176, 64, 47, 0.25);
-  pointer-events: none;
-}
+  .ledger-card::before {
+    content: "";
+    position: absolute;
+    top: 0;
+    bottom: 0;
+    left: 14px;
+    width: 1px;
+    background-color: rgba(176, 64, 47, 0.25);
+    pointer-events: none;
+  }
 
-.ledger-rule {
-  border-bottom: 1px dashed #dcd2b4;
+  .ledger-rule {
+    border-bottom: 1px dashed #dcd2b4;
+  }
 }
 
 /* Reduced-motion respect */
@@ -169,4 +171,28 @@ html::-webkit-scrollbar-thumb:hover {
 
 .sidebar-scroll::-webkit-scrollbar-thumb:hover {
   background-color: #d99a2b;
+}
+
+.print-only-statement {
+  display: none;
+}
+
+@media print {
+  @page {
+    size: A4;
+    margin: 14mm;
+  }
+
+  html,
+  body {
+    background: #ffffff !important;
+    color: #000000 !important;
+    filter: grayscale(100%) !important;
+    -webkit-print-color-adjust: economy;
+    print-color-adjust: economy;
+  }
+
+  .print-only-statement {
+    display: block !important;
+  }
 }

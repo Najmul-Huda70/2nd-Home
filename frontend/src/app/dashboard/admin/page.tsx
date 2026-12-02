@@ -76,7 +76,7 @@ export default function PlatformAdminPage() {
                   <tr className="text-left text-muted border-b border-paper-line">
                     <th className="px-6 py-2.5 font-medium">Mess</th>
                     <th className="px-3 py-2.5 font-medium">Method</th>
-                    <th className="px-3 py-2.5 font-medium">Sender / TrxID</th>
+                    <th className="px-3 py-2.5 font-medium">Reference</th>
                     <th className="px-3 py-2.5 font-medium text-right">Amount</th>
                     <th className="px-6 py-2.5 font-medium text-right">Action</th>
                   </tr>
@@ -88,8 +88,8 @@ export default function PlatformAdminPage() {
                         {p.mess?.name || p.messId}
                       </td>
                       <td className="px-3 py-3">{p.method}</td>
-                      <td className="px-3 py-3 font-mono text-xs">
-                        {p.senderNumber} · {p.transactionId}
+                      <td className="px-3 py-3 font-mono text-xs font-semibold text-teal-deep">
+                        {p.referenceCode || p.transactionId || "—"}
                       </td>
                       <td className="px-3 py-3 text-right font-mono">
                         ৳{p.amount} ({p.months}m)

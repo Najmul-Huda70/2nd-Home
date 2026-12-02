@@ -10,6 +10,7 @@ const NAV_ITEMS = [
   { href: "/dashboard/meals", label: "Meals", managerOnly: false },
   { href: "/dashboard/expenses", label: "Expenses", managerOnly: false },
   { href: "/dashboard/deposits", label: "Deposits", managerOnly: false },
+  { href: "/dashboard/history", label: "Past Cycles", managerOnly: false },
   { href: "/dashboard/members", label: "Members", managerOnly: true },
   { href: "/dashboard/billing", label: "Billing", managerOnly: true },
 ];

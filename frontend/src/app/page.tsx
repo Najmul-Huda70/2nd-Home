@@ -21,8 +21,8 @@ const FEATURES = [
     desc: "Lock closed months to prevent edits and automatically carry closing balances forward into next month's ledger.",
   },
   {
-    title: "CSV & Print/PDF reports",
-    desc: "Export clean monthly balance sheets to CSV or print/save as PDF for transparent end-of-month settlement.",
+    title: "Print / PDF statements",
+    desc: "Print or save clean black-and-white monthly settlement statements as PDF for transparent end-of-month settlement.",
   },
   {
     title: "Manager role handover",
@@ -123,7 +123,7 @@ export default async function LandingPage() {
                   <li>• Up to 8 approved members</li>
                   <li>• Meal rate &amp; shared expense ledger</li>
                   <li>• Member self-meal toggle</li>
-                  <li>• CSV &amp; Print/PDF monthly reports</li>
+                  <li>• Print / PDF monthly statements</li>
                 </ul>
               </div>
               <Link
@@ -141,11 +141,11 @@ export default async function LandingPage() {
                 </p>
                 <h3 className="font-display text-2xl text-ink mb-2">Pro</h3>
                 <p className="font-mono text-3xl font-semibold text-ink mb-4">
-                  ৳199 <span className="text-sm font-normal text-muted">/ month per mess</span>
+                  ৳100 <span className="text-sm font-normal text-muted">/ 3 months</span>
                 </p>
                 <ul className="space-y-2 text-sm text-ink-soft mb-6">
                   <li>• Unlimited approved members</li>
-                  <li>• Month lock &amp; automatic carry-forward</li>
+                  <li>• 3m ৳100 · 6m ৳200 · 1y ৳300 · 2y ৳500</li>
                   <li>• Easy bKash &amp; Nagad payment</li>
                   <li>• Priority support</li>
                 </ul>

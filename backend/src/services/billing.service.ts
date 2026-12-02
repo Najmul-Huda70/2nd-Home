@@ -1,8 +1,29 @@
+import crypto from "node:crypto";
 import prisma from "../lib/prisma.js";
 import { ApiError } from "../utils/apiError.js";
 
 export const FREE_MEMBER_LIMIT = 8;
-export const PRO_MONTHLY_PRICE_BDT = 199;
+export const PRO_MONTHLY_PRICE_BDT = 100;
+export const PRO_PACKAGES: Record<number, number> = {
+  3: 100,
+  6: 200,
+  12: 300,
+  24: 500,
+};
+
+const REF_ALPHABET = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789";
+
+export async function generateUniquePaymentRef(): Promise<string> {
+  for (let attempt = 0; attempt < 10; attempt++) {
+    let ref = "";
+    for (let i = 0; i < 6; i++) {
+      ref += REF_ALPHABET[crypto.randomInt(REF_ALPHABET.length)];
+    }
+    const exists = await prisma.mess.findUnique({ where: { paymentRef: ref } });
+    if (!exists) return ref;
+  }
+  return `2H${crypto.randomBytes(2).toString("hex").toUpperCase()}`;
+}
 
 export function isMessProActive(mess: { plan: "FREE" | "PRO"; proExpiresAt: Date | null }): boolean {
   if (mess.plan !== "PRO") return false;
@@ -14,7 +35,7 @@ export async function getBillingOverview(messId: string) {
   const [mess, approvedMembers, paymentRequests] = await Promise.all([
     prisma.mess.findUnique({
       where: { id: messId },
-      select: { id: true, name: true, plan: true, proExpiresAt: true },
+      select: { id: true, name: true, paymentRef: true, plan: true, proExpiresAt: true },
     }),
     prisma.user.count({ where: { messId, status: "APPROVED" } }),
     prisma.paymentRequest.findMany({
@@ -30,6 +51,7 @@ export async function getBillingOverview(messId: string) {
   return {
     plan: activePro ? "PRO" : "FREE",
     proExpiresAt: activePro ? mess.proExpiresAt : null,
+    paymentRef: mess.paymentRef,
     monthlyPriceBdt: PRO_MONTHLY_PRICE_BDT,
     memberLimit: activePro ? null : FREE_MEMBER_LIMIT,
     approvedMembers,
@@ -41,27 +63,29 @@ interface SubmitUpgradeInput {
   messId: string;
   requestedById: string;
   method: "BKASH" | "NAGAD";
-  senderNumber: string;
-  transactionId: string;
   months: number;
 }
 
 export async function submitUpgradeRequest(input: SubmitUpgradeInput) {
-  const cleanTx = input.transactionId.trim().toUpperCase();
-  const cleanPhone = input.senderNumber.trim();
-  if (!cleanPhone || cleanPhone.length < 10) {
-    throw new ApiError(400, "Valid sender mobile number is required");
+  const months = Number(input.months);
+  const amount = PRO_PACKAGES[months];
+  if (!amount) {
+    throw new ApiError(400, "Package duration must be 3, 6, 12, or 24 months");
   }
-  if (!cleanTx || cleanTx.length < 4) {
-    throw new ApiError(400, "Valid Transaction ID is required");
-  }
-  const months = Math.min(12, Math.max(1, Math.floor(input.months || 1)));
 
-  const existingTx = await prisma.paymentRequest.findUnique({
-    where: { transactionId: cleanTx },
-  });
-  if (existingTx) {
-    throw new ApiError(409, "This Transaction ID has already been submitted");
+  const [mess, existingPending] = await Promise.all([
+    prisma.mess.findUnique({
+      where: { id: input.messId },
+      select: { paymentRef: true },
+    }),
+    prisma.paymentRequest.findFirst({
+      where: { messId: input.messId, status: "PENDING" },
+    }),
+  ]);
+
+  if (!mess) throw new ApiError(404, "Mess not found");
+  if (existingPending) {
+    throw new ApiError(409, "You already have a pending payment request awaiting verification");
   }
 
   return prisma.paymentRequest.create({
@@ -69,10 +93,9 @@ export async function submitUpgradeRequest(input: SubmitUpgradeInput) {
       messId: input.messId,
       requestedById: input.requestedById,
       method: input.method,
-      senderNumber: cleanPhone,
-      transactionId: cleanTx,
+      referenceCode: mess.paymentRef,
       months,
-      amount: months * PRO_MONTHLY_PRICE_BDT,
+      amount,
     },
   });
 }

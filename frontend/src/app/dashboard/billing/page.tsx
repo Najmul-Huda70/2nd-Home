@@ -1,37 +1,59 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
+import { Check, Copy } from "lucide-react";
 import { api, ApiRequestError } from "@/lib/api";
 import StatCard from "@/components/StatCard";
+import { Button } from "@/components/ui/button";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
+import { ActionTooltip } from "@/components/ui/tooltip";
 import type { BillingOverview, PaymentMethod } from "@/lib/types";
+
+const PAYMENT_NUMBER = "01888376370";
+const PACKAGE_PRICES: Record<string, number> = {
+  "3": 100,
+  "6": 200,
+  "12": 300,
+  "24": 500,
+};
 
 export default function BillingPage() {
   const [data, setData] = useState<BillingOverview | null>(null);
-  const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
+  const [copiedKey, setCopiedKey] = useState<"number" | "ref" | null>(null);
 
   const [form, setForm] = useState({
     method: "BKASH" as PaymentMethod,
-    senderNumber: "",
-    transactionId: "",
-    months: "1",
+    months: "3",
   });
 
-  function load() {
-    setLoading(true);
+  const load = useCallback(() => {
     api
       .get<BillingOverview>("/billing")
       .then(setData)
       .catch((err) => {
         setError(err instanceof ApiRequestError ? err.message : "Failed to load billing.");
-      })
-      .finally(() => setLoading(false));
-  }
+      });
+  }, []);
 
-  // eslint-disable-next-line react-hooks/set-state-in-effect
-  useEffect(load, []);
+  useEffect(() => {
+    load();
+  }, [load]);
+
+  function copyValue(key: "number" | "ref", value: string) {
+    navigator.clipboard.writeText(value);
+    setCopiedKey(key);
+    setTimeout(() => setCopiedKey(null), 2000);
+  }
 
   async function handleUpgrade(e: React.FormEvent) {
     e.preventDefault();
@@ -41,12 +63,11 @@ export default function BillingPage() {
     try {
       await api.post("/billing/upgrade", {
         method: form.method,
-        senderNumber: form.senderNumber,
-        transactionId: form.transactionId,
         months: Number(form.months),
       });
-      setNotice("Payment submitted! Admin will verify your Transaction ID shortly.");
-      setForm({ ...form, senderNumber: "", transactionId: "" });
+      setNotice(
+        `Payment submitted with reference ${data?.paymentRef}! Admin will verify and activate Pro shortly.`
+      );
       load();
     } catch (err) {
       setError(err instanceof ApiRequestError ? err.message : "Failed to submit payment.");
@@ -55,17 +76,21 @@ export default function BillingPage() {
     }
   }
 
-  const totalAmount = Number(form.months) * (data?.monthlyPriceBdt ?? 199);
+  const totalAmount = PACKAGE_PRICES[form.months] ?? 100;
+  const hasPending = data?.paymentRequests.some((p) => p.status === "PENDING") ?? false;
 
   return (
     <div>
-      <div className="mb-8">
+      <header className="mb-8">
         <p className="text-xs uppercase tracking-widest text-muted mb-1">Billing &amp; Plan</p>
         <h1 className="font-display text-3xl text-ink">Subscription</h1>
-      </div>
+      </header>
 
       {error && (
-        <div className="mb-6 rounded-card bg-brick-soft/40 border border-brick/30 text-ink text-sm px-4 py-3">
+        <div
+          role="alert"
+          className="mb-6 rounded-card bg-brick-soft/40 border border-brick/30 text-ink text-sm px-4 py-3"
+        >
           {error}
         </div>
       )}
@@ -75,12 +100,12 @@ export default function BillingPage() {
         </div>
       )}
 
-      {loading || !data ? (
+      {!data ? (
         <p className="text-muted text-sm">Loading plan details…</p>
       ) : (
         <>
-          <div className="ledger-card p-6 mb-6">
-            <div className="grid grid-cols-2 sm:grid-cols-3 gap-4">
+          <Card className="mb-6">
+            <CardContent className="pt-6 grid grid-cols-2 sm:grid-cols-3 gap-4">
               <StatCard
                 label="Current Plan"
                 value={data.plan}
@@ -101,123 +126,175 @@ export default function BillingPage() {
               />
               <StatCard
                 label="Pro Rate"
-                value={`৳${data.monthlyPriceBdt}/mo`}
+                value="৳100 / 3 mo"
                 hint="Unlimited members"
               />
-            </div>
-          </div>
+            </CardContent>
+          </Card>
 
-          <div className="ledger-card p-6 mb-6">
-            <p className="text-xs uppercase tracking-widest text-muted mb-2">
-              Upgrade / Extend Pro via bKash or Nagad
-            </p>
-            <p className="text-sm text-ink mb-5">
-              Send Money <strong>৳{totalAmount}</strong> ({form.months} month
-              {Number(form.months) > 1 ? "s" : ""}) via <strong>bKash / Nagad Personal</strong> and
-              submit your sender number &amp; Transaction ID below.
-            </p>
+          <Card className="mb-6">
+            <CardHeader>
+              <CardTitle>Upgrade / Extend Pro via bKash or Nagad</CardTitle>
+            </CardHeader>
+            <CardContent>
+              <div className="rounded-card border border-turmeric-deep/30 bg-turmeric-soft/30 px-4 py-3.5 mb-5 flex flex-wrap items-center justify-between gap-3">
+                <p className="text-sm text-ink">
+                  Send Money <strong>৳{totalAmount}</strong> to{" "}
+                  <strong>bKash / Nagad Personal</strong> using your Reference ID below, then click
+                  Submit.
+                </p>
+                <ActionTooltip label={copiedKey === "number" ? "Copied!" : "Copy payment number"}>
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    onClick={() => copyValue("number", PAYMENT_NUMBER)}
+                    className="font-mono"
+                  >
+                    {copiedKey === "number" ? (
+                      <Check className="h-3.5 w-3.5 text-teal-deep" />
+                    ) : (
+                      <Copy className="h-3.5 w-3.5" />
+                    )}
+                    {PAYMENT_NUMBER}
+                  </Button>
+                </ActionTooltip>
+              </div>
 
-            <form
-              onSubmit={handleUpgrade}
-              className="grid grid-cols-1 sm:grid-cols-5 gap-3 items-end"
-            >
-              <div>
-                <label className="block text-xs text-muted mb-1.5">Method</label>
-                <select
-                  value={form.method}
-                  onChange={(e) => setForm({ ...form, method: e.target.value as PaymentMethod })}
-                  className="w-full rounded-card border border-paper-line bg-white/70 px-3 py-2 text-sm"
-                >
-                  <option value="BKASH">bKash</option>
-                  <option value="NAGAD">Nagad</option>
-                </select>
-              </div>
-              <div>
-                <label className="block text-xs text-muted mb-1.5">Months</label>
-                <select
-                  value={form.months}
-                  onChange={(e) => setForm({ ...form, months: e.target.value })}
-                  className="w-full rounded-card border border-paper-line bg-white/70 px-3 py-2 text-sm font-mono"
-                >
-                  <option value="1">1 mo (৳199)</option>
-                  <option value="3">3 mos (৳597)</option>
-                  <option value="6">6 mos (৳1,194)</option>
-                  <option value="12">12 mos (৳2,388)</option>
-                </select>
-              </div>
-              <div>
-                <label className="block text-xs text-muted mb-1.5">Sender Number</label>
-                <input
-                  required
-                  value={form.senderNumber}
-                  onChange={(e) => setForm({ ...form, senderNumber: e.target.value })}
-                  placeholder="017XXXXXXXX"
-                  className="w-full rounded-card border border-paper-line bg-white/70 px-3 py-2 text-sm font-mono"
-                />
-              </div>
-              <div>
-                <label className="block text-xs text-muted mb-1.5">Transaction ID</label>
-                <input
-                  required
-                  value={form.transactionId}
-                  onChange={(e) => setForm({ ...form, transactionId: e.target.value })}
-                  placeholder="TRX9A8B7C"
-                  className="w-full rounded-card border border-paper-line bg-white/70 px-3 py-2 text-sm font-mono uppercase"
-                />
-              </div>
-              <button
-                type="submit"
-                disabled={submitting}
-                className="rounded-card bg-ink text-paper px-4 py-2 text-sm font-medium hover:bg-ink-soft transition-colors disabled:opacity-60"
+              <form
+                onSubmit={handleUpgrade}
+                className="grid grid-cols-1 sm:grid-cols-4 gap-3 items-end"
               >
-                {submitting ? "Submitting…" : "Submit Payment"}
-              </button>
-            </form>
-          </div>
+                <div>
+                  <label className="block text-xs text-muted mb-1.5">Method</label>
+                  <Select
+                    value={form.method}
+                    onValueChange={(val) => setForm({ ...form, method: val as PaymentMethod })}
+                  >
+                    <SelectTrigger aria-label="Payment method" className="w-full font-body">
+                      <SelectValue />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="BKASH" className="font-body text-sm">
+                        bKash Personal
+                      </SelectItem>
+                      <SelectItem value="NAGAD" className="font-body text-sm">
+                        Nagad Personal
+                      </SelectItem>
+                    </SelectContent>
+                  </Select>
+                </div>
 
-          <div className="ledger-card overflow-hidden">
-            <p className="text-xs uppercase tracking-widest text-muted px-6 pt-5 pb-3">
-              Payment history
-            </p>
+                <div>
+                  <label className="block text-xs text-muted mb-1.5">Package</label>
+                  <Select
+                    value={form.months}
+                    onValueChange={(val) => setForm({ ...form, months: val })}
+                  >
+                    <SelectTrigger aria-label="Subscription package" className="w-full">
+                      <SelectValue />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="3">3 Months (৳100)</SelectItem>
+                      <SelectItem value="6">6 Months (৳200)</SelectItem>
+                      <SelectItem value="12">1 Year (৳300)</SelectItem>
+                      <SelectItem value="24">2 Years (৳500)</SelectItem>
+                    </SelectContent>
+                  </Select>
+                </div>
+
+                <div>
+                  <label
+                    htmlFor="mess-payment-ref"
+                    className="block text-xs text-muted mb-1.5"
+                  >
+                    Reference ID
+                  </label>
+                  <div className="flex items-center gap-1.5">
+                    <input
+                      id="mess-payment-ref"
+                      readOnly
+                      value={data.paymentRef}
+                      className="w-full h-9 rounded-card border border-paper-line bg-paper-warm/60 px-3 text-sm font-mono font-semibold text-teal-deep focus:outline-hidden cursor-default"
+                    />
+                    <ActionTooltip label={copiedKey === "ref" ? "Copied!" : "Copy reference"}>
+                      <Button
+                        type="button"
+                        variant="outline"
+                        size="icon"
+                        aria-label="Copy reference ID"
+                        onClick={() => copyValue("ref", data.paymentRef)}
+                      >
+                        {copiedKey === "ref" ? (
+                          <Check className="h-4 w-4 text-teal-deep" />
+                        ) : (
+                          <Copy className="h-4 w-4" />
+                        )}
+                      </Button>
+                    </ActionTooltip>
+                  </div>
+                </div>
+
+                <Button type="submit" disabled={submitting || hasPending}>
+                  {hasPending
+                    ? "Verification Pending"
+                    : submitting
+                      ? "Submitting…"
+                      : "Submit Payment"}
+                </Button>
+              </form>
+            </CardContent>
+          </Card>
+
+          <Card className="overflow-hidden">
+            <CardHeader>
+              <CardTitle>Payment history</CardTitle>
+            </CardHeader>
             {data.paymentRequests.length === 0 ? (
-              <p className="px-6 pb-5 text-sm text-muted">No payment requests yet.</p>
+              <p className="pl-8 pr-6 pb-5 text-sm text-muted">No payment requests yet.</p>
             ) : (
-              <table className="w-full text-sm">
-                <thead>
-                  <tr className="text-left text-muted border-b border-paper-line">
-                    <th className="px-6 py-2.5 font-medium">Date</th>
-                    <th className="px-3 py-2.5 font-medium">Method</th>
-                    <th className="px-3 py-2.5 font-medium">TrxID</th>
-                    <th className="px-3 py-2.5 font-medium text-right">Amount</th>
-                    <th className="px-6 py-2.5 font-medium text-right">Status</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {data.paymentRequests.map((p) => (
-                    <tr key={p.id} className="border-b border-paper-line last:border-0">
-                      <td className="px-6 py-3 font-mono text-xs">{p.createdAt.slice(0, 10)}</td>
-                      <td className="px-3 py-3">{p.method}</td>
-                      <td className="px-3 py-3 font-mono text-xs">{p.transactionId}</td>
-                      <td className="px-3 py-3 text-right font-mono">৳{p.amount}</td>
-                      <td className="px-6 py-3 text-right font-medium">
-                        <span
-                          className={
-                            p.status === "APPROVED"
-                              ? "text-teal-deep"
-                              : p.status === "REJECTED"
-                                ? "text-brick"
-                                : "text-turmeric-deep"
-                          }
-                        >
-                          {p.status}
-                        </span>
-                      </td>
+              <div className="overflow-x-auto pl-2">
+                <table className="w-full text-sm">
+                  <thead>
+                    <tr className="text-left text-muted border-b border-paper-line">
+                      <th className="pl-6 pr-3 py-2.5 font-medium">Date</th>
+                      <th className="px-3 py-2.5 font-medium">Method</th>
+                      <th className="px-3 py-2.5 font-medium">Reference</th>
+                      <th className="px-3 py-2.5 font-medium text-right">Amount</th>
+                      <th className="pl-3 pr-6 py-2.5 font-medium text-right">Status</th>
                     </tr>
-                  ))}
-                </tbody>
-              </table>
+                  </thead>
+                  <tbody>
+                    {data.paymentRequests.map((p) => (
+                      <tr key={p.id} className="border-b border-paper-line last:border-0">
+                        <td className="pl-6 pr-3 py-3 font-mono text-xs">
+                          {p.createdAt.slice(0, 10)}
+                        </td>
+                        <td className="px-3 py-3">{p.method}</td>
+                        <td className="px-3 py-3 font-mono text-xs text-teal-deep font-semibold">
+                          {p.referenceCode}
+                        </td>
+                        <td className="px-3 py-3 text-right font-mono">৳{p.amount}</td>
+                        <td className="pl-3 pr-6 py-3 text-right font-medium">
+                          <span
+                            className={
+                              p.status === "APPROVED"
+                                ? "text-teal-deep"
+                                : p.status === "REJECTED"
+                                  ? "text-brick"
+                                  : "text-turmeric-deep"
+                            }
+                          >
+                            {p.status}
+                          </span>
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
             )}
-          </div>
+          </Card>
         </>
       )}
     </div>

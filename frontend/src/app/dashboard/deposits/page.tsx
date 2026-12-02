@@ -1,198 +1,195 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { api, ApiRequestError } from "@/lib/api";
 import { useCurrentUser } from "@/components/CurrentUserContext";
-import CycleSelect from "@/components/CycleSelect";
-import type { Deposit, Member, MessCycle } from "@/lib/types";
-
-function today() {
-  return new Date().toISOString().slice(0, 10);
-}
-function money(n: number) {
-  return `৳${n.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
-}
+import DepositMatrixTable, {
+  OPENING_COL_KEY,
+  type DepositCellData,
+  type MemberDepositRow,
+} from "@/components/DepositMatrixTable";
+import type { DepositMatrixResponse } from "@/lib/types";
 
 export default function DepositsPage() {
   const { user } = useCurrentUser();
   const isManager = user?.role === "MANAGER";
 
-  const [cycles, setCycles] = useState<MessCycle[]>([]);
-  const [cycleId, setCycleId] = useState("");
-  const [deposits, setDeposits] = useState<Deposit[]>([]);
-  const [members, setMembers] = useState<Member[]>([]);
-  const [loading, setLoading] = useState(true);
+  const [matrix, setMatrix] = useState<DepositMatrixResponse | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const [saving, setSaving] = useState(false);
 
-  const [form, setForm] = useState({ userId: "", amount: "", date: today(), note: "" });
-
-  function load(targetCycleId = cycleId) {
-    setLoading(true);
-    const base = isManager ? "/deposits/all" : "/deposits";
-    const path = targetCycleId ? `${base}?cycleId=${targetCycleId}` : base;
-    api
-      .get<Deposit[]>(path)
-      .then(setDeposits)
-      .finally(() => setLoading(false));
-  }
-
-  useEffect(() => {
-    api.get<MessCycle[]>("/summary/cycles").then((list) => {
-      setCycles(list);
-      const activeId = list.find((c) => c.status === "OPEN")?.id ?? list[0]?.id ?? "";
-      setCycleId(activeId);
-    });
+  const loadMatrix = useCallback(async () => {
+    setError(null);
+    try {
+      const data = await api.get<DepositMatrixResponse>("/deposits/matrix");
+      setMatrix(data);
+    } catch (err) {
+      setError(err instanceof ApiRequestError ? err.message : "Couldn't load deposits.");
+    }
   }, []);
 
   useEffect(() => {
-    if (!user || !cycleId) return;
+    if (!user) return;
     // eslint-disable-next-line react-hooks/set-state-in-effect
-    load(cycleId);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [user, cycleId]);
+    loadMatrix();
+  }, [user, loadMatrix]);
 
-  useEffect(() => {
-    if (isManager) {
-      api.get<Member[]>("/users").then((data) => {
-        setMembers(data);
-        setForm((f) => ({ ...f, userId: f.userId || data[0]?.id || "" }));
-      });
+  const { columnsList, rows, columnTotals, openingTotal, grandTotal } = useMemo(() => {
+    if (!matrix) {
+      return {
+        columnsList: [] as string[],
+        rows: [] as MemberDepositRow[],
+        columnTotals: {} as Record<string, number>,
+        openingTotal: 0,
+        hasOpening: false,
+        grandTotal: 0,
+      };
     }
-  }, [isManager]);
 
-  async function handleSubmit(e: React.FormEvent) {
-    e.preventDefault();
-    setSaving(true);
+    const colOrder: string[] = [];
+    const colSet = new Set<string>();
+    const cellLookup = new Map<string, Record<string, DepositCellData>>();
+
+    for (const d of matrix.deposits) {
+      const col = d.columnName || "Cash 1";
+      if (!colSet.has(col)) {
+        colSet.add(col);
+        colOrder.push(col);
+      }
+      const map = cellLookup.get(d.userId) ?? {};
+      const existing = map[col];
+      map[col] = {
+        amount: (existing?.amount ?? 0) + d.amount,
+        date: d.date,
+      };
+      cellLookup.set(d.userId, map);
+    }
+
+    // Show newest deposit columns first (descending order), with Opening (Cash 0) at the end
+    colOrder.reverse();
+
+    const totalsByCol: Record<string, number> = {};
+    for (const col of colOrder) totalsByCol[col] = 0;
+
+    const openingMap = matrix.openingBalances ?? {};
+    const showOpening = matrix.cycle.cycleNumber > 1 && Object.keys(openingMap).length > 0;
+    const allColumns = showOpening ? [...colOrder, OPENING_COL_KEY] : colOrder;
+    let totalOpening = 0;
+    let totalAll = 0;
+
+    const memberRows: MemberDepositRow[] = matrix.members.map((member) => {
+      const cellsByColumn = cellLookup.get(member.id) ?? {};
+      const openingBalance = Math.round((openingMap[member.id] ?? 0) * 100) / 100;
+      totalOpening += openingBalance;
+
+      let memberCash = 0;
+      for (const col of colOrder) {
+        const amt = cellsByColumn[col]?.amount ?? 0;
+        memberCash += amt;
+        totalsByCol[col] = (totalsByCol[col] ?? 0) + amt;
+      }
+      const memberTotal = Math.round((openingBalance + memberCash) * 100) / 100;
+      totalAll += memberTotal;
+      return {
+        userId: member.id,
+        name: member.name,
+        role: member.role,
+        openingBalance,
+        cellsByColumn,
+        total: memberTotal,
+      };
+    });
+
+    return {
+      columnsList: allColumns,
+      rows: memberRows,
+      columnTotals: totalsByCol,
+      openingTotal: Math.round(totalOpening * 100) / 100,
+      grandTotal: Math.round(totalAll * 100) / 100,
+    };
+  }, [matrix]);
+
+  async function handleAddColumn(columnName: string) {
     setError(null);
     try {
-      await api.post("/deposits", { ...form, amount: Number(form.amount) });
-      setForm({ ...form, amount: "", note: "" });
-      load();
+      await api.post("/deposits/column", { columnName });
+      await loadMatrix();
     } catch (err) {
-      setError(err instanceof ApiRequestError ? err.message : "Couldn't save the deposit.");
-    } finally {
-      setSaving(false);
+      setError(err instanceof ApiRequestError ? err.message : "Couldn't add column.");
+      throw err;
     }
   }
 
-  const total = deposits.reduce((sum, d) => sum + d.amount, 0);
+  async function handleSaveEdits(
+    renames: Array<{ from: string; to: string }>,
+    updates: Array<{ userId: string; columnName: string; amount: number }>
+  ) {
+    setError(null);
+    try {
+      await api.put("/deposits/matrix", { renames, updates });
+      await loadMatrix();
+    } catch (err) {
+      setError(err instanceof ApiRequestError ? err.message : "Couldn't save deposit changes.");
+      throw err;
+    }
+  }
 
-  const selectedCycle = cycles.find((c) => c.id === cycleId);
-  const isCycleOpen = selectedCycle?.status !== "CLOSED";
+  async function handleDeleteColumn(columnName: string) {
+    setError(null);
+    try {
+      await api.delete(`/deposits/column/${encodeURIComponent(columnName)}`);
+      await loadMatrix();
+    } catch (err) {
+      setError(err instanceof ApiRequestError ? err.message : "Couldn't delete column.");
+    }
+  }
 
   return (
     <div>
-      <div className="flex flex-wrap items-start justify-between gap-4 mb-8">
+      <header className="mb-6">
         <div>
           <p className="text-xs uppercase tracking-widest text-muted mb-1">Deposits</p>
-          <h1 className="font-display text-3xl text-ink">Deposit history</h1>
+          <h1 className="font-display text-3xl text-ink">Deposit ledger</h1>
+          {matrix && (
+            <p className="text-xs font-mono text-muted mt-1.5">
+              Cycle #{matrix.cycle.cycleNumber}
+              {matrix.cycle.label ? ` — ${matrix.cycle.label}` : ""} ·{" "}
+              {new Date(matrix.cycle.startDate).toLocaleDateString()} –{" "}
+              {matrix.cycle.endDate
+                ? new Date(matrix.cycle.endDate).toLocaleDateString()
+                : "Present"}
+            </p>
+          )}
         </div>
-        <CycleSelect cycles={cycles} value={cycleId} onChange={setCycleId} />
-      </div>
+      </header>
 
-      {isManager && isCycleOpen && (
-        <form
-          onSubmit={handleSubmit}
-          className="ledger-card p-6 mb-6 grid grid-cols-2 sm:grid-cols-5 gap-3 items-end"
+      {error && (
+        <div
+          role="alert"
+          className="mb-6 rounded-card bg-brick-soft/40 border border-brick/30 text-ink text-sm px-4 py-3"
         >
-          <div>
-            <label className="block text-xs text-muted mb-1.5">Member</label>
-            <select
-              value={form.userId}
-              onChange={(e) => setForm({ ...form, userId: e.target.value })}
-              className="w-full rounded-card border border-paper-line bg-white/70 px-3 py-2 text-sm"
-            >
-              {members.map((m) => (
-                <option key={m.id} value={m.id}>
-                  {m.name}
-                </option>
-              ))}
-            </select>
-          </div>
-          <div>
-            <label className="block text-xs text-muted mb-1.5">Amount (৳)</label>
-            <input
-              type="number"
-              min="0"
-              step="0.01"
-              required
-              value={form.amount}
-              onChange={(e) => setForm({ ...form, amount: e.target.value })}
-              className="w-full rounded-card border border-paper-line bg-white/70 px-3 py-2 text-sm font-mono"
-            />
-          </div>
-          <div>
-            <label className="block text-xs text-muted mb-1.5">Date</label>
-            <input
-              type="date"
-              value={form.date}
-              onChange={(e) => setForm({ ...form, date: e.target.value })}
-              className="w-full rounded-card border border-paper-line bg-white/70 px-3 py-2 text-sm font-mono"
-            />
-          </div>
-          <div className="col-span-2 sm:col-span-1">
-            <label className="block text-xs text-muted mb-1.5">Note</label>
-            <input
-              value={form.note}
-              onChange={(e) => setForm({ ...form, note: e.target.value })}
-              placeholder="Optional"
-              className="w-full rounded-card border border-paper-line bg-white/70 px-3 py-2 text-sm"
-            />
-          </div>
-          <button
-            type="submit"
-            disabled={saving || !form.userId}
-            className="rounded-card bg-ink text-paper px-5 py-2.5 text-sm font-medium hover:bg-ink-soft transition-colors disabled:opacity-60"
-          >
-            {saving ? "Saving…" : "Log deposit"}
-          </button>
-          {error && <p className="text-brick text-sm col-span-full">{error}</p>}
-        </form>
+          {error}
+        </div>
       )}
 
-      <div className="ledger-card overflow-hidden">
-        <div className="flex items-center justify-between px-6 pt-5 pb-3">
-          <p className="text-xs uppercase tracking-widest text-muted">
-            {isManager ? "All members" : "Your deposits"}
-          </p>
-          <p className="text-sm font-mono text-ink">Total: {money(total)}</p>
-        </div>
-        {loading ? (
-          <p className="px-6 pb-5 text-sm text-muted">Loading…</p>
-        ) : deposits.length === 0 ? (
-          <p className="px-6 pb-5 text-sm text-muted">No deposits recorded yet.</p>
-        ) : (
-          <table className="w-full text-sm">
-            <thead>
-              <tr className="text-left text-muted border-b border-paper-line">
-                <th className="px-6 py-2.5 font-medium">Date</th>
-                {isManager && <th className="px-3 py-2.5 font-medium">Member</th>}
-                <th className="px-3 py-2.5 font-medium">Note</th>
-                <th className="px-6 py-2.5 font-medium text-right">Amount</th>
-              </tr>
-            </thead>
-            <tbody>
-              {deposits.map((d) => (
-                <tr key={d.id} className="border-b border-paper-line last:border-0">
-                  <td className="px-6 py-3 font-mono">
-                    {new Date(d.date).toLocaleDateString(undefined, {
-                      day: "2-digit",
-                      month: "short",
-                      year: "numeric",
-                    })}
-                  </td>
-                  {isManager && <td className="px-3 py-3">{d.user?.name}</td>}
-                  <td className="px-3 py-3 text-muted">{d.note || "—"}</td>
-                  <td className="px-6 py-3 text-right font-mono text-teal-deep font-medium">
-                    {money(d.amount)}
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        )}
-      </div>
+      {!matrix || !user ? (
+        <p className="text-muted text-sm">Loading deposit ledger…</p>
+      ) : (
+        <DepositMatrixTable
+          key={matrix.cycle.id}
+          cycleNumber={matrix.cycle.cycleNumber}
+          isCycleOpen={matrix.cycle.status === "OPEN"}
+          isManager={isManager}
+          currentUserId={user.id}
+          openingTotal={openingTotal}
+          columnsList={columnsList}
+          rows={rows}
+          columnTotals={columnTotals}
+          grandTotal={grandTotal}
+          onAddColumn={handleAddColumn}
+          onSaveEdits={handleSaveEdits}
+          onDeleteColumn={handleDeleteColumn}
+        />
+      )}
     </div>
   );
 }

@@ -4,7 +4,7 @@ import { ApiError } from "../utils/apiError.js";
 
 /** Manager only */
 export async function createDeposit(req: Request, res: Response) {
-  const { userId, amount, date, note } = req.body ?? {};
+  const { userId, columnName, amount, date, note } = req.body ?? {};
   if (!userId || amount === undefined || !date) {
     throw new ApiError(400, "userId, amount, and date are required");
   }
@@ -12,6 +12,7 @@ export async function createDeposit(req: Request, res: Response) {
   const deposit = await depositService.createDeposit({
     messId: req.user!.messId,
     userId,
+    columnName: columnName ? String(columnName) : undefined,
     amount: Number(amount),
     date,
     note,
@@ -19,6 +20,58 @@ export async function createDeposit(req: Request, res: Response) {
   });
 
   res.status(201).json({ success: true, data: deposit });
+}
+
+/** Manager only: rename columns and update deposit amounts (updates date to today) */
+export async function saveDepositMatrix(req: Request, res: Response) {
+  const { renames = [], updates = [] } = req.body ?? {};
+  if (!Array.isArray(renames) || !Array.isArray(updates)) {
+    throw new ApiError(400, "renames and updates must be arrays");
+  }
+
+  await depositService.saveDepositMatrix(
+    req.user!.messId,
+    renames,
+    updates,
+    req.user!.userId
+  );
+  res.json({ success: true, message: "Deposits updated" });
+}
+
+/** Manager only: create a 0-amount deposit column for all approved members */
+export async function ensureDepositColumn(req: Request, res: Response) {
+  const { columnName } = req.body ?? {};
+  if (!columnName || !String(columnName).trim()) {
+    throw new ApiError(400, "columnName is required");
+  }
+
+  const rows = await depositService.ensureDepositColumn(
+    req.user!.messId,
+    String(columnName),
+    req.user!.userId
+  );
+  res.status(201).json({ success: true, data: rows });
+}
+
+/** Manager only: delete an entire deposit column in the active cycle */
+export async function deleteDepositColumn(req: Request, res: Response) {
+  const { columnName } = req.params;
+  if (typeof columnName !== "string" || !columnName.trim()) {
+    throw new ApiError(400, "Invalid columnName");
+  }
+
+  const result = await depositService.deleteDepositColumn(
+    req.user!.messId,
+    decodeURIComponent(columnName)
+  );
+  res.json({ success: true, data: result });
+}
+
+/** Approved members & Manager: Member x Cash Column matrix */
+export async function getDepositMatrix(req: Request, res: Response) {
+  const cycleId = req.query.cycleId as string | undefined;
+  const matrix = await depositService.getDepositMatrix(req.user!.messId, cycleId);
+  res.json({ success: true, data: matrix });
 }
 
 /** Member: own deposits. Manager: any member's via ?userId=, or all via /all */

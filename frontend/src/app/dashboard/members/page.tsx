@@ -3,6 +3,14 @@
 import { useEffect, useState } from "react";
 import { api, ApiRequestError } from "@/lib/api";
 import { useCurrentUser } from "@/components/CurrentUserContext";
+import { Button } from "@/components/ui/button";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
 import type { Member, PendingRequest } from "@/lib/types";
 
 export default function MembersPage() {
@@ -187,32 +195,36 @@ export default function MembersPage() {
         )}
       </div>
 
-      <div className="ledger-card p-6">
+      <div className="ledger-card pl-8 pr-6 py-6">
         <p className="text-xs uppercase tracking-widest text-muted mb-1">Role handover</p>
         <p className="text-sm text-muted mb-4">
           Hand the Manager role to another approved member. You&apos;ll become a regular member.
         </p>
         <form onSubmit={handleHandover} className="space-y-4">
-          <div className="flex flex-wrap gap-3">
-            <select
-              value={handoverTarget}
-              onChange={(e) => setHandoverTarget(e.target.value)}
-              className="flex-1 rounded-card border border-paper-line bg-white/70 px-3 py-2.5 text-sm"
-            >
-              <option value="">Select a member…</option>
-              {otherApprovedMembers.map((m) => (
-                <option key={m.id} value={m.id}>
-                  {m.name}
-                </option>
-              ))}
-            </select>
-            <button
+          <div className="flex flex-wrap gap-3 items-center">
+            <Select value={handoverTarget} onValueChange={setHandoverTarget}>
+              <SelectTrigger
+                aria-label="Select member for role handover"
+                className="flex-1 min-w-[220px] h-10 font-body text-sm"
+              >
+                <SelectValue placeholder="Select a member…" />
+              </SelectTrigger>
+              <SelectContent>
+                {otherApprovedMembers.map((m) => (
+                  <SelectItem key={m.id} value={m.id} className="font-body text-sm">
+                    {m.name}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+            <Button
               type="submit"
+              variant="destructive"
               disabled={!handoverTarget || handingOver}
-              className="rounded-card bg-brick text-paper px-5 py-2.5 text-sm font-medium hover:opacity-90 transition-opacity disabled:opacity-60"
+              className="h-10 px-5"
             >
               {handingOver ? "Transferring…" : "Transfer role"}
-            </button>
+            </Button>
           </div>
           <label className="flex items-center gap-2.5 text-sm text-ink cursor-pointer">
             <input

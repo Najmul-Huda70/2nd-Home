@@ -6,9 +6,9 @@ const VALID_TYPES = ["BAZAAR", "RENT", "UTILITY", "SALARY", "OTHER"];
 
 /** Manager only */
 export async function createExpense(req: Request, res: Response) {
-  const { type, amount, date, description } = req.body ?? {};
+  const { type = "BAZAAR", amount, date, description, recordedById } = req.body ?? {};
 
-  if (!type || !VALID_TYPES.includes(type)) {
+  if (!VALID_TYPES.includes(type)) {
     throw new ApiError(400, `type must be one of: ${VALID_TYPES.join(", ")}`);
   }
   if (amount === undefined || !date) {
@@ -21,10 +21,29 @@ export async function createExpense(req: Request, res: Response) {
     amount: Number(amount),
     date,
     description,
-    recordedById: req.user!.userId,
+    recordedById: recordedById ? String(recordedById) : req.user!.userId,
   });
 
   res.status(201).json({ success: true, data: expense });
+}
+
+/** Manager only: batch update amounts and notes (sets date to today) */
+export async function batchUpdateExpenses(req: Request, res: Response) {
+  const { updates = [] } = req.body ?? {};
+  if (!Array.isArray(updates)) {
+    throw new ApiError(400, "updates must be an array");
+  }
+
+  await expenseService.batchUpdateExpenses(
+    req.user!.messId,
+    updates.map((u: { id: string; amount: number; description?: string }) => ({
+      id: String(u.id),
+      amount: Number(u.amount),
+      description: u.description !== undefined ? String(u.description) : undefined,
+    }))
+  );
+
+  res.json({ success: true, message: "Expenses updated" });
 }
 
 /** Manager & Member (read-only) */

@@ -226,6 +226,7 @@ async function main() {
       id: "default-demo-mess",
       name: "2nd Home Demo Mess",
       inviteCode: "DEMO-2NDHOME",
+      paymentRef: "2HA7B3",
       isDemo: true,
     },
   });
