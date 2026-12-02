@@ -51,15 +51,34 @@ async function main() {
     },
   });
 
+  const demoCycle = await prisma.messCycle.upsert({
+    where: { messId_cycleNumber: { messId: demoMess.id, cycleNumber: 1 } },
+    update: {},
+    create: {
+      id: `cycle-init-${demoMess.id}`,
+      messId: demoMess.id,
+      cycleNumber: 1,
+      managerId: manager.id,
+      status: "OPEN",
+    },
+  });
+
   // A little sample data so the demo dashboard isn't empty on first login.
   const today = new Date();
   const isoDate = today.toISOString().slice(0, 10);
 
   await prisma.meal.upsert({
-    where: { userId_date: { userId: member.id, date: new Date(isoDate) } },
+    where: {
+      cycleId_userId_date: {
+        cycleId: demoCycle.id,
+        userId: member.id,
+        date: new Date(isoDate),
+      },
+    },
     update: {},
     create: {
       messId: demoMess.id,
+      cycleId: demoCycle.id,
       userId: member.id,
       date: new Date(isoDate),
       breakfast: 1,
@@ -72,6 +91,7 @@ async function main() {
   await prisma.deposit.create({
     data: {
       messId: demoMess.id,
+      cycleId: demoCycle.id,
       userId: member.id,
       amount: 2000,
       date: new Date(isoDate),
@@ -83,6 +103,7 @@ async function main() {
   await prisma.expense.create({
     data: {
       messId: demoMess.id,
+      cycleId: demoCycle.id,
       type: "BAZAAR",
       amount: 450,
       date: new Date(isoDate),

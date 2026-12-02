@@ -3,12 +3,9 @@
 import { useEffect, useState } from "react";
 import { api, ApiRequestError } from "@/lib/api";
 import { useCurrentUser } from "@/components/CurrentUserContext";
-import type { Meal, Member } from "@/lib/types";
+import CycleSelect from "@/components/CycleSelect";
+import type { Meal, Member, MessCycle } from "@/lib/types";
 
-function currentMonth() {
-  const d = new Date();
-  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}`;
-}
 function today() {
   return new Date().toISOString().slice(0, 10);
 }
@@ -17,7 +14,8 @@ export default function MealsPage() {
   const { user } = useCurrentUser();
   const isManager = user?.role === "MANAGER";
 
-  const [month, setMonth] = useState(currentMonth());
+  const [cycles, setCycles] = useState<MessCycle[]>([]);
+  const [cycleId, setCycleId] = useState("");
   const [meals, setMeals] = useState<Meal[]>([]);
   const [members, setMembers] = useState<Member[]>([]);
   const [loading, setLoading] = useState(true);
@@ -32,9 +30,10 @@ export default function MealsPage() {
     dinner: "1",
   });
 
-  function loadMeals() {
+  function loadMeals(targetCycleId = cycleId) {
     setLoading(true);
-    const path = isManager ? `/meals/all?month=${month}` : `/meals?month=${month}`;
+    const base = isManager ? "/meals/all" : "/meals";
+    const path = targetCycleId ? `${base}?cycleId=${targetCycleId}` : base;
     api
       .get<Meal[]>(path)
       .then(setMeals)
@@ -43,13 +42,19 @@ export default function MealsPage() {
   }
 
   useEffect(() => {
-    if (!user) return;
-    // loadMeals() sets the loading flag before an async fetch; this is the intended
-    // loading-state pattern here, not a cascading-render bug.
+    api.get<MessCycle[]>("/summary/cycles").then((list) => {
+      setCycles(list);
+      const activeId = list.find((c) => c.status === "OPEN")?.id ?? list[0]?.id ?? "";
+      setCycleId(activeId);
+    });
+  }, []);
+
+  useEffect(() => {
+    if (!user || !cycleId) return;
     // eslint-disable-next-line react-hooks/set-state-in-effect
-    loadMeals();
+    loadMeals(cycleId);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [month, user]);
+  }, [cycleId, user]);
 
   useEffect(() => {
     if (isManager) {
@@ -89,22 +94,20 @@ export default function MealsPage() {
     }
   }
 
+  const selectedCycle = cycles.find((c) => c.id === cycleId);
+  const isCycleOpen = selectedCycle?.status !== "CLOSED";
+
   return (
     <div>
-      <div className="flex items-start justify-between mb-8">
+      <div className="flex flex-wrap items-start justify-between gap-4 mb-8">
         <div>
           <p className="text-xs uppercase tracking-widest text-muted mb-1">Meals</p>
           <h1 className="font-display text-3xl text-ink">Meal ledger</h1>
         </div>
-        <input
-          type="month"
-          value={month}
-          onChange={(e) => setMonth(e.target.value)}
-          className="rounded-card border border-paper-line bg-white/70 px-3 py-2 text-sm text-ink font-mono"
-        />
+        <CycleSelect cycles={cycles} value={cycleId} onChange={setCycleId} />
       </div>
 
-      {user && (
+      {user && isCycleOpen && (
         <form
           onSubmit={handleSubmit}
           className="ledger-card p-6 mb-6 grid grid-cols-2 sm:grid-cols-6 gap-3 items-end"
@@ -191,7 +194,8 @@ export default function MealsPage() {
 
       <div className="ledger-card overflow-hidden">
         <p className="text-xs uppercase tracking-widest text-muted px-6 pt-5 pb-3">
-          {isManager ? "All members" : "Your meals"} — {month}
+          {isManager ? "All members" : "Your meals"} —{" "}
+          {selectedCycle ? `Cycle #${selectedCycle.cycleNumber}` : "Current cycle"}
         </p>
         {loading ? (
           <p className="px-6 pb-5 text-sm text-muted">Loading…</p>

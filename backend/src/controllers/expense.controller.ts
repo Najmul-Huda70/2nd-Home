@@ -29,8 +29,8 @@ export async function createExpense(req: Request, res: Response) {
 
 /** Manager & Member (read-only) */
 export async function getExpenses(req: Request, res: Response) {
-  const month = req.query.month as string | undefined;
-  const expenses = await expenseService.listExpenses(req.user!.messId, month);
+  const cycleId = req.query.cycleId as string | undefined;
+  const expenses = await expenseService.listExpenses(req.user!.messId, cycleId);
   res.json({ success: true, data: expenses });
 }
 

@@ -44,6 +44,11 @@ enum PaymentStatus {
   REJECTED
 }
 
+enum CycleStatus {
+  OPEN
+  CLOSED
+}
+
 model Mess {
   id              String           @id @default(cuid())
   name            String
@@ -53,16 +58,40 @@ model Mess {
   proExpiresAt    DateTime?
 
   users           User[]
+  cycles          MessCycle[]
   meals           Meal[]
   deposits        Deposit[]
   expenses        Expense[]
-  monthClosures   MonthClosure[]
   paymentRequests PaymentRequest[]
 
   createdAt  DateTime  @default(now())
   updatedAt  DateTime  @updatedAt
 
   @@map("messes")
+}
+
+model MessCycle {
+  id           String      @id @default(cuid())
+  messId       String
+  mess         Mess        @relation(fields: [messId], references: [id], onDelete: Cascade)
+  cycleNumber  Int
+  managerId    String
+  manager      User        @relation("CycleManager", fields: [managerId], references: [id])
+  label        String?
+  startDate    DateTime    @default(now())
+  endDate      DateTime?
+  status       CycleStatus @default(OPEN)
+  balancesJson Json?
+
+  meals        Meal[]
+  deposits     Deposit[]
+  expenses     Expense[]
+
+  createdAt    DateTime    @default(now())
+
+  @@unique([messId, cycleNumber])
+  @@index([messId, status])
+  @@map("mess_cycles")
 }
 
 model User {
@@ -77,9 +106,10 @@ model User {
   isDemo       Boolean       @default(false)
   isSuperAdmin Boolean       @default(false)
 
-  meals     Meal[]
-  deposits  Deposit[]
-  expensesRecorded Expense[] @relation("ExpenseRecordedBy")
+  meals            Meal[]
+  deposits         Deposit[]
+  expensesRecorded Expense[]   @relation("ExpenseRecordedBy")
+  cyclesManaged    MessCycle[] @relation("CycleManager")
 
   createdAt DateTime      @default(now())
   updatedAt DateTime      @updatedAt
@@ -88,14 +118,16 @@ model User {
   @@map("users")
 }
 
-// One row per member per date. Breakfast/Lunch/Dinner are stored as
+// One row per member per date per cycle. Breakfast/Lunch/Dinner are stored as
 // counts (0, 0.5, 1, 2 ...) so guest meals / half meals are supported.
 model Meal {
-  id        String   @id @default(cuid())
+  id        String    @id @default(cuid())
   messId    String
-  mess      Mess     @relation(fields: [messId], references: [id], onDelete: Cascade)
+  mess      Mess      @relation(fields: [messId], references: [id], onDelete: Cascade)
+  cycleId   String
+  cycle     MessCycle @relation(fields: [cycleId], references: [id], onDelete: Cascade)
   userId    String
-  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  user      User      @relation(fields: [userId], references: [id], onDelete: Cascade)
 
   date      DateTime @db.Date
   breakfast Float    @default(0)
@@ -107,17 +139,19 @@ model Meal {
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 
-  @@unique([userId, date])
-  @@index([messId, date])
+  @@unique([cycleId, userId, date])
+  @@index([messId, cycleId, date])
   @@map("meals")
 }
 
 model Deposit {
-  id        String   @id @default(cuid())
+  id        String    @id @default(cuid())
   messId    String
-  mess      Mess     @relation(fields: [messId], references: [id], onDelete: Cascade)
+  mess      Mess      @relation(fields: [messId], references: [id], onDelete: Cascade)
+  cycleId   String
+  cycle     MessCycle @relation(fields: [cycleId], references: [id], onDelete: Cascade)
   userId    String
-  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  user      User      @relation(fields: [userId], references: [id], onDelete: Cascade)
 
   amount    Float
   date      DateTime @db.Date
@@ -127,7 +161,7 @@ model Deposit {
 
   createdAt DateTime @default(now())
 
-  @@index([messId, date])
+  @@index([messId, cycleId, date])
   @@map("deposits")
 }
 
@@ -138,6 +172,8 @@ model Expense {
   id          String      @id @default(cuid())
   messId      String
   mess        Mess        @relation(fields: [messId], references: [id], onDelete: Cascade)
+  cycleId     String
+  cycle       MessCycle   @relation(fields: [cycleId], references: [id], onDelete: Cascade)
   type        ExpenseType
   amount      Float
   date        DateTime    @db.Date
@@ -148,21 +184,8 @@ model Expense {
 
   createdAt   DateTime    @default(now())
 
-  @@index([messId, date])
+  @@index([messId, cycleId, date])
   @@map("expenses")
-}
-
-model MonthClosure {
-  id           String   @id @default(cuid())
-  messId       String
-  mess         Mess     @relation(fields: [messId], references: [id], onDelete: Cascade)
-  month        String
-  closedById   String
-  balancesJson Json
-  closedAt     DateTime @default(now())
-
-  @@unique([messId, month])
-  @@map("month_closures")
 }
 
 model PaymentRequest {

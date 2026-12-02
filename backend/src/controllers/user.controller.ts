@@ -26,17 +26,20 @@ export async function decideRequest(req: Request, res: Response) {
 }
 
 export async function handoverRole(req: Request, res: Response) {
-  const { newManagerId } = req.body ?? {};
+  const { newManagerId, closeCycle = true } = req.body ?? {};
   if (!newManagerId) throw new ApiError(400, "newManagerId is required");
 
   const promoted = await userService.handoverManagerRole(
     req.user!.messId,
     req.user!.userId,
-    newManagerId
+    newManagerId,
+    Boolean(closeCycle)
   );
   res.json({
     success: true,
-    message: `Manager role transferred to ${promoted.name}`,
+    message: closeCycle
+      ? `Cycle closed and Manager role transferred to ${promoted.name}`
+      : `Manager role transferred to ${promoted.name} (active cycle kept open)`,
     data: promoted,
   });
 }

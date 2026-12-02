@@ -3,7 +3,8 @@
 import { useEffect, useState } from "react";
 import { api, ApiRequestError } from "@/lib/api";
 import { useCurrentUser } from "@/components/CurrentUserContext";
-import type { Deposit, Member } from "@/lib/types";
+import CycleSelect from "@/components/CycleSelect";
+import type { Deposit, Member, MessCycle } from "@/lib/types";
 
 function today() {
   return new Date().toISOString().slice(0, 10);
@@ -16,6 +17,8 @@ export default function DepositsPage() {
   const { user } = useCurrentUser();
   const isManager = user?.role === "MANAGER";
 
+  const [cycles, setCycles] = useState<MessCycle[]>([]);
+  const [cycleId, setCycleId] = useState("");
   const [deposits, setDeposits] = useState<Deposit[]>([]);
   const [members, setMembers] = useState<Member[]>([]);
   const [loading, setLoading] = useState(true);
@@ -24,9 +27,10 @@ export default function DepositsPage() {
 
   const [form, setForm] = useState({ userId: "", amount: "", date: today(), note: "" });
 
-  function load() {
+  function load(targetCycleId = cycleId) {
     setLoading(true);
-    const path = isManager ? "/deposits/all" : "/deposits";
+    const base = isManager ? "/deposits/all" : "/deposits";
+    const path = targetCycleId ? `${base}?cycleId=${targetCycleId}` : base;
     api
       .get<Deposit[]>(path)
       .then(setDeposits)
@@ -34,13 +38,19 @@ export default function DepositsPage() {
   }
 
   useEffect(() => {
-    if (!user) return;
-    // load() sets the loading flag before an async fetch; this is the intended
-    // loading-state pattern here, not a cascading-render bug.
+    api.get<MessCycle[]>("/summary/cycles").then((list) => {
+      setCycles(list);
+      const activeId = list.find((c) => c.status === "OPEN")?.id ?? list[0]?.id ?? "";
+      setCycleId(activeId);
+    });
+  }, []);
+
+  useEffect(() => {
+    if (!user || !cycleId) return;
     // eslint-disable-next-line react-hooks/set-state-in-effect
-    load();
+    load(cycleId);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [user]);
+  }, [user, cycleId]);
 
   useEffect(() => {
     if (isManager) {
@@ -68,14 +78,20 @@ export default function DepositsPage() {
 
   const total = deposits.reduce((sum, d) => sum + d.amount, 0);
 
+  const selectedCycle = cycles.find((c) => c.id === cycleId);
+  const isCycleOpen = selectedCycle?.status !== "CLOSED";
+
   return (
     <div>
-      <div className="mb-8">
-        <p className="text-xs uppercase tracking-widest text-muted mb-1">Deposits</p>
-        <h1 className="font-display text-3xl text-ink">Deposit history</h1>
+      <div className="flex flex-wrap items-start justify-between gap-4 mb-8">
+        <div>
+          <p className="text-xs uppercase tracking-widest text-muted mb-1">Deposits</p>
+          <h1 className="font-display text-3xl text-ink">Deposit history</h1>
+        </div>
+        <CycleSelect cycles={cycles} value={cycleId} onChange={setCycleId} />
       </div>
 
-      {isManager && (
+      {isManager && isCycleOpen && (
         <form
           onSubmit={handleSubmit}
           className="ledger-card p-6 mb-6 grid grid-cols-2 sm:grid-cols-5 gap-3 items-end"

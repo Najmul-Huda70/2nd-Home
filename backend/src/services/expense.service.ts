@@ -1,6 +1,6 @@
 import prisma from "../lib/prisma.js";
 import { ApiError } from "../utils/apiError.js";
-import { assertMonthOpen } from "./monthLock.service.js";
+import { assertCycleOpen, getOrCreateActiveCycle, resolveCycle } from "./cycle.service.js";
 
 interface CreateExpenseInput {
   messId: string;
@@ -13,11 +13,12 @@ interface CreateExpenseInput {
 
 export async function createExpense(input: CreateExpenseInput) {
   if (input.amount <= 0) throw new ApiError(400, "Amount must be greater than 0");
-  await assertMonthOpen(input.messId, input.date);
+  const activeCycle = await getOrCreateActiveCycle(input.messId);
 
   return prisma.expense.create({
     data: {
       messId: input.messId,
+      cycleId: activeCycle.id,
       type: input.type,
       amount: input.amount,
       date: new Date(input.date),
@@ -27,18 +28,10 @@ export async function createExpense(input: CreateExpenseInput) {
   });
 }
 
-export async function listExpenses(messId: string, month?: string) {
-  const where: { messId: string; date?: { gte: Date; lt: Date } } = { messId };
-  if (month) {
-    const [year, mon] = month.split("-").map(Number);
-    where.date = {
-      gte: new Date(Date.UTC(year, mon - 1, 1)),
-      lt: new Date(Date.UTC(year, mon, 1)),
-    };
-  }
-
+export async function listExpenses(messId: string, cycleId?: string) {
+  const cycle = await resolveCycle(messId, cycleId);
   return prisma.expense.findMany({
-    where,
+    where: { messId, cycleId: cycle.id },
     include: { recordedBy: { select: { id: true, name: true } } },
     orderBy: { date: "desc" },
   });
@@ -49,6 +42,6 @@ export async function deleteExpense(messId: string, id: string) {
   if (!existing || existing.messId !== messId) {
     throw new ApiError(404, "Expense not found");
   }
-  await assertMonthOpen(messId, existing.date.toISOString().slice(0, 7));
+  await assertCycleOpen(messId, existing.cycleId);
   await prisma.expense.delete({ where: { id } });
 }

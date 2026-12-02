@@ -60,10 +60,26 @@ export interface MemberBalance {
   balance: number;
 }
 
+export interface MessCycle {
+  id: string;
+  messId: string;
+  cycleNumber: number;
+  managerId: string;
+  manager: { id: string; name: string };
+  label: string | null;
+  startDate: string;
+  endDate: string | null;
+  status: "OPEN" | "CLOSED";
+}
+
 export interface MessSummary {
-  month: string;
+  cycleId: string;
+  cycleNumber: number;
+  label: string | null;
+  manager: { id: string; name: string };
+  startDate: string;
+  endDate: string | null;
   isClosed: boolean;
-  closedAt: string | null;
   totalMeals: number;
   bazaarTotal: number;
   fixedChargesTotal: number;

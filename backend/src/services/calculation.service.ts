@@ -1,23 +1,15 @@
 import prisma from "../lib/prisma.js";
 import { ApiError } from "../utils/apiError.js";
-import { previousMonthKey } from "./monthLock.service.js";
+import { getOrCreateActiveCycle, resolveCycle } from "./cycle.service.js";
 
 /**
- * Meal Rate            = Total Bazaar Expense / Total Mess Meals
+ * Cycle-based accounting:
+ * Meal Rate            = Total Bazaar Expense / Total Mess Meals (in cycle)
  * User Meal Cost       = User Meals * Meal Rate
  * Shared Fixed Charges = (Rent + Salary + Utility + Other) / Approved Member Count
  * User Cost            = User Meal Cost + Shared Fixed Charges
- * User Balance         = User Deposit - User Cost
- *
- * Only BAZAAR expenses feed the meal rate — rent/salary/utility bills are
- * split evenly across every approved member as a flat shared charge,
- * matching standard bachelor-mess accounting practice.
+ * User Balance         = Opening Balance + User Deposit - User Cost
  */
-
-interface MonthRange {
-  gte: Date;
-  lt: Date;
-}
 
 interface MealRow {
   userId: string;
@@ -36,28 +28,24 @@ interface MemberRow {
   name: string;
 }
 
-function monthRange(month: string): MonthRange {
-  const [year, mon] = month.split("-").map(Number);
-  return {
-    gte: new Date(Date.UTC(year, mon - 1, 1)),
-    lt: new Date(Date.UTC(year, mon, 1)),
-  };
-}
+export async function getMessSummary(messId: string, cycleId?: string) {
+  const cycle = await resolveCycle(messId, cycleId);
 
-export async function getMessSummary(messId: string, month: string) {
-  const range = monthRange(month);
-  const prevMonth = previousMonthKey(month);
-
-  const [meals, expenses, deposits, members, closure, prevClosure] = await Promise.all([
-    prisma.meal.findMany({ where: { messId, date: range } }),
-    prisma.expense.findMany({ where: { messId, date: range } }),
-    prisma.deposit.findMany({ where: { messId, date: range } }),
+  const [meals, expenses, deposits, members, prevCycle] = await Promise.all([
+    prisma.meal.findMany({ where: { messId, cycleId: cycle.id } }),
+    prisma.expense.findMany({ where: { messId, cycleId: cycle.id } }),
+    prisma.deposit.findMany({ where: { messId, cycleId: cycle.id } }),
     prisma.user.findMany({ where: { messId, status: "APPROVED" } }),
-    prisma.monthClosure.findUnique({ where: { messId_month: { messId, month } } }),
-    prisma.monthClosure.findUnique({ where: { messId_month: { messId, month: prevMonth } } }),
+    cycle.cycleNumber > 1
+      ? prisma.messCycle.findUnique({
+          where: {
+            messId_cycleNumber: { messId, cycleNumber: cycle.cycleNumber - 1 },
+          },
+        })
+      : Promise.resolve(null),
   ]);
 
-  const openingBalances = (prevClosure?.balancesJson as Record<string, number> | null) ?? {};
+  const openingBalances = (prevCycle?.balancesJson as Record<string, number> | null) ?? {};
 
   const totalMeals = (meals as MealRow[]).reduce(
     (sum: number, m: MealRow) => sum + m.breakfast + m.lunch + m.dinner,
@@ -105,9 +93,13 @@ export async function getMessSummary(messId: string, month: string) {
   });
 
   return {
-    month,
-    isClosed: Boolean(closure),
-    closedAt: closure?.closedAt ?? null,
+    cycleId: cycle.id,
+    cycleNumber: cycle.cycleNumber,
+    label: cycle.label,
+    manager: cycle.manager,
+    startDate: cycle.startDate,
+    endDate: cycle.endDate,
+    isClosed: cycle.status === "CLOSED",
     totalMeals: round2(totalMeals),
     bazaarTotal: round2(bazaarTotal),
     fixedChargesTotal: round2(fixedChargesTotal),
@@ -118,41 +110,57 @@ export async function getMessSummary(messId: string, month: string) {
   };
 }
 
-export async function closeMonth(messId: string, month: string, closedById: string) {
-  const existing = await prisma.monthClosure.findUnique({
-    where: { messId_month: { messId, month } },
-  });
-  if (existing) {
-    throw new ApiError(400, `Month ${month} is already closed`);
+export async function getUserBalance(messId: string, userId: string, cycleId?: string) {
+  const summary = await getMessSummary(messId, cycleId);
+  const record = summary.perMember.find((p: { userId: string }) => p.userId === userId);
+  return record ?? null;
+}
+
+/**
+ * Closes the current OPEN cycle, snapshots closing balances for carry-forward,
+ * and immediately opens the next cycle (with the same or new manager).
+ */
+export async function closeCurrentCycleAndStartNext(
+  messId: string,
+  nextManagerId?: string,
+  label?: string
+) {
+  const activeCycle = await getOrCreateActiveCycle(messId);
+  if (activeCycle.status !== "OPEN") {
+    throw new ApiError(400, "Current cycle is already closed");
   }
 
-  const summary = await getMessSummary(messId, month);
+  const summary = await getMessSummary(messId, activeCycle.id);
   const balancesJson: Record<string, number> = {};
   for (const row of summary.perMember) {
     balancesJson[row.userId] = row.balance;
   }
 
-  return prisma.monthClosure.create({
-    data: { messId, month, closedById, balancesJson },
-  });
-}
+  const targetManagerId = nextManagerId || activeCycle.managerId;
 
-export async function reopenMonth(messId: string, month: string) {
-  const existing = await prisma.monthClosure.findUnique({
-    where: { messId_month: { messId, month } },
-  });
-  if (!existing) {
-    throw new ApiError(404, `Month ${month} is not closed`);
-  }
-  await prisma.monthClosure.delete({
-    where: { messId_month: { messId, month } },
-  });
-}
+  const [closedCycle, nextCycle] = await prisma.$transaction([
+    prisma.messCycle.update({
+      where: { id: activeCycle.id },
+      data: {
+        status: "CLOSED",
+        endDate: new Date(),
+        balancesJson,
+      },
+    }),
+    prisma.messCycle.create({
+      data: {
+        messId,
+        cycleNumber: activeCycle.cycleNumber + 1,
+        managerId: targetManagerId,
+        label: label?.trim() || null,
+        status: "OPEN",
+        startDate: new Date(),
+      },
+      include: { manager: { select: { id: true, name: true } } },
+    }),
+  ]);
 
-export async function getUserBalance(messId: string, userId: string, month: string) {
-  const summary = await getMessSummary(messId, month);
-  const record = summary.perMember.find((p: { userId: string }) => p.userId === userId);
-  return record ?? null;
+  return { closedCycle, nextCycle };
 }
 
 function sumByType(

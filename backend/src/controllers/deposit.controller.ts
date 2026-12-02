@@ -23,16 +23,22 @@ export async function createDeposit(req: Request, res: Response) {
 
 /** Member: own deposits. Manager: any member's via ?userId=, or all via /all */
 export async function getDeposits(req: Request, res: Response) {
+  const cycleId = req.query.cycleId as string | undefined;
   const requestedUserId = req.query.userId as string | undefined;
   const isManager = req.user!.role === "MANAGER";
   const targetUserId = isManager && requestedUserId ? requestedUserId : req.user!.userId;
 
-  const deposits = await depositService.listDepositsForUser(req.user!.messId, targetUserId);
+  const deposits = await depositService.listDepositsForUser(
+    req.user!.messId,
+    targetUserId,
+    cycleId
+  );
   res.json({ success: true, data: deposits });
 }
 
 /** Manager only */
 export async function getAllDeposits(req: Request, res: Response) {
-  const deposits = await depositService.listAllDeposits(req.user!.messId);
+  const cycleId = req.query.cycleId as string | undefined;
+  const deposits = await depositService.listAllDeposits(req.user!.messId, cycleId);
   res.json({ success: true, data: deposits });
 }

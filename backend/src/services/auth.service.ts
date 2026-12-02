@@ -58,6 +58,15 @@ export async function registerUser(input: RegisterInput) {
         },
       });
 
+      await tx.messCycle.create({
+        data: {
+          messId: createdMess.id,
+          cycleNumber: 1,
+          managerId: createdUser.id,
+          status: "OPEN",
+        },
+      });
+
       return { user: createdUser, mess: createdMess };
     });
 

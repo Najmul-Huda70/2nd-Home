@@ -1,6 +1,8 @@
 import prisma from "../lib/prisma.js";
 import { ApiError } from "../utils/apiError.js";
 import { FREE_MEMBER_LIMIT, isMessProActive } from "./billing.service.js";
+import { closeCurrentCycleAndStartNext } from "./calculation.service.js";
+import { getOrCreateActiveCycle } from "./cycle.service.js";
 
 export async function getUserById(id: string) {
   return prisma.user.findUnique({
@@ -72,12 +74,16 @@ export async function decideJoinRequest(
 
 /**
  * Hands over the MANAGER role to another approved member in the same mess.
- * The current manager is demoted to MEMBER so exactly one manager exists at a time.
+ * - closeCycle = true (default): closes the current OPEN cycle with closing
+ *   balance snapshot and starts a new OPEN cycle under the new Manager.
+ * - closeCycle = false: transfers the Manager role and reassigns the current
+ *   OPEN cycle to the new Manager without closing the cycle (e.g. emergency leave).
  */
 export async function handoverManagerRole(
   messId: string,
   currentManagerId: string,
-  newManagerId: string
+  newManagerId: string,
+  closeCycle = true
 ) {
   if (currentManagerId === newManagerId) {
     throw new ApiError(400, "You already are the Manager");
@@ -88,9 +94,23 @@ export async function handoverManagerRole(
     throw new ApiError(400, "Target user must be an approved member of your mess");
   }
 
+  if (closeCycle) {
+    await closeCurrentCycleAndStartNext(messId, newManagerId);
+    const [, promoted] = await prisma.$transaction([
+      prisma.user.update({ where: { id: currentManagerId }, data: { role: "MEMBER" } }),
+      prisma.user.update({ where: { id: newManagerId }, data: { role: "MANAGER" } }),
+    ]);
+    return promoted;
+  }
+
+  const activeCycle = await getOrCreateActiveCycle(messId);
   const [, promoted] = await prisma.$transaction([
     prisma.user.update({ where: { id: currentManagerId }, data: { role: "MEMBER" } }),
     prisma.user.update({ where: { id: newManagerId }, data: { role: "MANAGER" } }),
+    prisma.messCycle.update({
+      where: { id: activeCycle.id },
+      data: { managerId: newManagerId },
+    }),
   ]);
 
   return promoted;

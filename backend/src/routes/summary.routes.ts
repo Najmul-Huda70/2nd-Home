@@ -7,9 +7,9 @@ const router = Router();
 
 router.use(authenticate);
 
+router.get("/cycles", asyncHandler(summaryController.getCycles));
 router.get("/", asyncHandler(summaryController.getMessSummary));
 router.get("/my-balance", asyncHandler(summaryController.getMyBalance));
-router.post("/close", requireRole("MANAGER"), asyncHandler(summaryController.closeMonth));
-router.post("/reopen", requireRole("MANAGER"), asyncHandler(summaryController.reopenMonth));
+router.post("/close", requireRole("MANAGER"), asyncHandler(summaryController.closeCycle));
 
 export default router;

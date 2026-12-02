@@ -3,7 +3,8 @@
 import { useEffect, useState } from "react";
 import { api, ApiRequestError } from "@/lib/api";
 import { useCurrentUser } from "@/components/CurrentUserContext";
-import type { Expense, ExpenseType } from "@/lib/types";
+import CycleSelect from "@/components/CycleSelect";
+import type { Expense, ExpenseType, MessCycle } from "@/lib/types";
 
 const TYPES: { value: ExpenseType; label: string }[] = [
   { value: "BAZAAR", label: "Bazaar" },
@@ -13,10 +14,6 @@ const TYPES: { value: ExpenseType; label: string }[] = [
   { value: "OTHER", label: "Other" },
 ];
 
-function currentMonth() {
-  const d = new Date();
-  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}`;
-}
 function today() {
   return new Date().toISOString().slice(0, 10);
 }
@@ -28,7 +25,8 @@ export default function ExpensesPage() {
   const { user } = useCurrentUser();
   const isManager = user?.role === "MANAGER";
 
-  const [month, setMonth] = useState(currentMonth());
+  const [cycles, setCycles] = useState<MessCycle[]>([]);
+  const [cycleId, setCycleId] = useState("");
   const [expenses, setExpenses] = useState<Expense[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -41,18 +39,28 @@ export default function ExpensesPage() {
     description: "",
   });
 
-  function load() {
+  function load(targetCycleId = cycleId) {
     setLoading(true);
     api
-      .get<Expense[]>(`/expenses?month=${month}`)
+      .get<Expense[]>(targetCycleId ? `/expenses?cycleId=${targetCycleId}` : "/expenses")
       .then(setExpenses)
       .finally(() => setLoading(false));
   }
 
-  // load() sets the loading flag before an async fetch; this is the intended
-  // loading-state pattern here, not a cascading-render bug.
-  // eslint-disable-next-line react-hooks/set-state-in-effect
-  useEffect(load, [month]);
+  useEffect(() => {
+    api.get<MessCycle[]>("/summary/cycles").then((list) => {
+      setCycles(list);
+      const activeId = list.find((c) => c.status === "OPEN")?.id ?? list[0]?.id ?? "";
+      setCycleId(activeId);
+    });
+  }, []);
+
+  useEffect(() => {
+    if (!cycleId) return;
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    load(cycleId);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [cycleId]);
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
@@ -76,22 +84,20 @@ export default function ExpensesPage() {
 
   const total = expenses.reduce((sum, e) => sum + e.amount, 0);
 
+  const selectedCycle = cycles.find((c) => c.id === cycleId);
+  const isCycleOpen = selectedCycle?.status !== "CLOSED";
+
   return (
     <div>
-      <div className="flex items-start justify-between mb-8">
+      <div className="flex flex-wrap items-start justify-between gap-4 mb-8">
         <div>
           <p className="text-xs uppercase tracking-widest text-muted mb-1">Expenses</p>
           <h1 className="font-display text-3xl text-ink">Bazaar &amp; bills</h1>
         </div>
-        <input
-          type="month"
-          value={month}
-          onChange={(e) => setMonth(e.target.value)}
-          className="rounded-card border border-paper-line bg-white/70 px-3 py-2 text-sm text-ink font-mono"
-        />
+        <CycleSelect cycles={cycles} value={cycleId} onChange={setCycleId} />
       </div>
 
-      {isManager && (
+      {isManager && isCycleOpen && (
         <form
           onSubmit={handleSubmit}
           className="ledger-card p-6 mb-6 grid grid-cols-2 sm:grid-cols-5 gap-3 items-end"
@@ -153,7 +159,9 @@ export default function ExpensesPage() {
 
       <div className="ledger-card overflow-hidden">
         <div className="flex items-center justify-between px-6 pt-5 pb-3">
-          <p className="text-xs uppercase tracking-widest text-muted">{month}</p>
+          <p className="text-xs uppercase tracking-widest text-muted">
+            {selectedCycle ? `Cycle #${selectedCycle.cycleNumber}` : "Current cycle"}
+          </p>
           <p className="text-sm font-mono text-ink">Total: {money(total)}</p>
         </div>
         {loading ? (

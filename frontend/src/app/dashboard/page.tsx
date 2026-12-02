@@ -3,54 +3,81 @@
 import { useEffect, useState } from "react";
 import { api, ApiRequestError } from "@/lib/api";
 import { useCurrentUser } from "@/components/CurrentUserContext";
+import CycleSelect from "@/components/CycleSelect";
 import StatCard from "@/components/StatCard";
-import type { MessSummary, PendingRequest } from "@/lib/types";
-
-function currentMonth() {
-  const d = new Date();
-  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}`;
-}
+import type { MessCycle, MessSummary, PendingRequest } from "@/lib/types";
 
 function money(n: number) {
   return `৳${n.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
 }
 
+function shortDate(iso: string) {
+  return new Date(iso).toLocaleDateString(undefined, {
+    day: "2-digit",
+    month: "short",
+    year: "numeric",
+  });
+}
+
 export default function OverviewPage() {
   const { user } = useCurrentUser();
-  const [month, setMonth] = useState(currentMonth());
+  const [cycles, setCycles] = useState<MessCycle[]>([]);
+  const [cycleId, setCycleId] = useState("");
   const [summary, setSummary] = useState<MessSummary | null>(null);
   const [pending, setPending] = useState<PendingRequest[]>([]);
   const [loading, setLoading] = useState(true);
   const [lockError, setLockError] = useState<string | null>(null);
-  const [locking, setLocking] = useState(false);
+  const [closing, setClosing] = useState(false);
 
-  function loadSummary() {
+  function loadCyclesAndSummary(preferredCycleId?: string) {
     setLoading(true);
     api
-      .get<MessSummary>(`/summary?month=${month}`)
+      .get<MessCycle[]>("/summary/cycles")
+      .then((list) => {
+        setCycles(list);
+        const targetId =
+          preferredCycleId && list.some((c) => c.id === preferredCycleId)
+            ? preferredCycleId
+            : (list.find((c) => c.status === "OPEN")?.id ?? list[0]?.id ?? "");
+        setCycleId(targetId);
+        return api.get<MessSummary>(targetId ? `/summary?cycleId=${targetId}` : "/summary");
+      })
       .then(setSummary)
       .finally(() => setLoading(false));
   }
 
   useEffect(() => {
-    // setLoading(true) before an async fetch is the intended loading-state
-    // pattern here, not a cascading-render bug.
     // eslint-disable-next-line react-hooks/set-state-in-effect
-    loadSummary();
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [month]);
+    loadCyclesAndSummary();
+  }, []);
 
-  async function toggleMonthLock() {
-    if (!summary) return;
-    setLocking(true);
+  useEffect(() => {
+    if (!cycleId) return;
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    setLoading(true);
+    api
+      .get<MessSummary>(`/summary?cycleId=${cycleId}`)
+      .then(setSummary)
+      .finally(() => setLoading(false));
+  }, [cycleId]);
+
+  useEffect(() => {
+    if (user?.role === "MANAGER") {
+      api.get<PendingRequest[]>("/users/pending").then(setPending).catch(() => {});
+    }
+  }, [user]);
+
+  async function handleCloseCycle() {
+    if (!summary || summary.isClosed) return;
+    setClosing(true);
     setLockError(null);
     try {
-      await api.post(summary.isClosed ? "/summary/reopen" : "/summary/close", { month });
-      loadSummary();
+      const res = await api.post<{ nextCycle: MessCycle }>("/summary/close", {});
+      loadCyclesAndSummary(res.nextCycle.id);
     } catch (err) {
-      setLockError(err instanceof ApiRequestError ? err.message : "Could not update month lock.");
+      setLockError(err instanceof ApiRequestError ? err.message : "Could not close cycle.");
     } finally {
-      setLocking(false);
+      setClosing(false);
     }
   }
 
@@ -81,16 +108,10 @@ export default function OverviewPage() {
     const url = URL.createObjectURL(blob);
     const a = document.createElement("a");
     a.href = url;
-    a.download = `2nd-home-${month}-ledger.csv`;
+    a.download = `2nd-home-cycle-${summary.cycleNumber}-ledger.csv`;
     a.click();
     URL.revokeObjectURL(url);
   }
-
-  useEffect(() => {
-    if (user?.role === "MANAGER") {
-      api.get<PendingRequest[]>("/users/pending").then(setPending).catch(() => {});
-    }
-  }, [user]);
 
   const myRow = summary?.perMember.find((m) => m.userId === user?.id);
 
@@ -120,32 +141,19 @@ export default function OverviewPage() {
               >
                 Print / PDF
               </button>
-              {user?.role === "MANAGER" && (
+              {user?.role === "MANAGER" && !summary.isClosed && (
                 <button
                   type="button"
-                  disabled={locking}
-                  onClick={toggleMonthLock}
-                  className={`rounded-card px-3 py-2 text-sm font-medium transition-colors disabled:opacity-60 ${
-                    summary.isClosed
-                      ? "border border-turmeric-deep/40 bg-turmeric-soft/50 text-ink"
-                      : "bg-ink text-paper hover:bg-ink-soft"
-                  }`}
+                  disabled={closing}
+                  onClick={handleCloseCycle}
+                  className="rounded-card bg-ink text-paper px-3 py-2 text-sm font-medium hover:bg-ink-soft transition-colors disabled:opacity-60"
                 >
-                  {locking
-                    ? "Updating…"
-                    : summary.isClosed
-                      ? "Reopen month"
-                      : "Lock month"}
+                  {closing ? "Closing…" : "Close cycle & start next"}
                 </button>
               )}
             </>
           )}
-          <input
-            type="month"
-            value={month}
-            onChange={(e) => setMonth(e.target.value)}
-            className="rounded-card border border-paper-line bg-white/70 px-3 py-2 text-sm text-ink font-mono"
-          />
+          <CycleSelect cycles={cycles} value={cycleId} onChange={setCycleId} />
         </div>
       </div>
 
@@ -155,10 +163,18 @@ export default function OverviewPage() {
         </div>
       )}
 
-      {summary?.isClosed && (
-        <div className="mb-6 rounded-card bg-turmeric-soft/40 border border-turmeric-deep/30 px-5 py-3 text-sm text-ink">
-          <strong>{month} is locked.</strong> Closing balances carry forward automatically to the
-          next month.
+      {summary && (
+        <div
+          className={`mb-6 rounded-card px-5 py-3 text-sm text-ink border ${
+            summary.isClosed
+              ? "bg-turmeric-soft/40 border-turmeric-deep/30"
+              : "bg-white/60 border-paper-line"
+          }`}
+        >
+          <strong>Cycle #{summary.cycleNumber}</strong> · Manager:{" "}
+          <strong>{summary.manager.name}</strong> · {shortDate(summary.startDate)} –{" "}
+          {summary.endDate ? shortDate(summary.endDate) : "Present"}
+          {summary.isClosed && " · Locked (balances carried forward to next cycle)"}
         </div>
       )}
 
@@ -180,12 +196,12 @@ export default function OverviewPage() {
         <>
           <div className="ledger-card p-6 mb-6">
             <p className="text-xs uppercase tracking-widest text-muted mb-4">
-              This month, at a glance
+              Cycle #{summary.cycleNumber}, at a glance
             </p>
             <div className="grid grid-cols-2 sm:grid-cols-4 gap-4">
               <StatCard label="Meal Rate" value={money(summary.mealRate)} hint="per meal" />
-              <StatCard label="Total Meals" value={summary.totalMeals.toString()} hint="mess-wide" />
-              <StatCard label="Total Expense" value={money(summary.totalExpense)} hint="this month" />
+              <StatCard label="Total Meals" value={summary.totalMeals.toString()} hint="cycle-wide" />
+              <StatCard label="Total Expense" value={money(summary.totalExpense)} hint="this cycle" />
               <StatCard label="Members" value={summary.memberCount.toString()} hint="approved" />
             </div>
           </div>

@@ -12,6 +12,7 @@ export default function MembersPage() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [handoverTarget, setHandoverTarget] = useState("");
+  const [closeCycleOnHandover, setCloseCycleOnHandover] = useState(true);
   const [handingOver, setHandingOver] = useState(false);
   const [notice, setNotice] = useState<string | null>(null);
   const [copiedCode, setCopiedCode] = useState(false);
@@ -60,6 +61,7 @@ export default function MembersPage() {
     try {
       const res = await api.post<{ name: string }>("/users/handover", {
         newManagerId: handoverTarget,
+        closeCycle: closeCycleOnHandover,
       });
       setNotice(
         `Manager role transferred to ${res.name}. Refresh to see your updated permissions.`
@@ -190,26 +192,40 @@ export default function MembersPage() {
         <p className="text-sm text-muted mb-4">
           Hand the Manager role to another approved member. You&apos;ll become a regular member.
         </p>
-        <form onSubmit={handleHandover} className="flex gap-3">
-          <select
-            value={handoverTarget}
-            onChange={(e) => setHandoverTarget(e.target.value)}
-            className="flex-1 rounded-card border border-paper-line bg-white/70 px-3 py-2.5 text-sm"
-          >
-            <option value="">Select a member…</option>
-            {otherApprovedMembers.map((m) => (
-              <option key={m.id} value={m.id}>
-                {m.name}
-              </option>
-            ))}
-          </select>
-          <button
-            type="submit"
-            disabled={!handoverTarget || handingOver}
-            className="rounded-card bg-brick text-paper px-5 py-2.5 text-sm font-medium hover:opacity-90 transition-opacity disabled:opacity-60"
-          >
-            {handingOver ? "Transferring…" : "Transfer role"}
-          </button>
+        <form onSubmit={handleHandover} className="space-y-4">
+          <div className="flex flex-wrap gap-3">
+            <select
+              value={handoverTarget}
+              onChange={(e) => setHandoverTarget(e.target.value)}
+              className="flex-1 rounded-card border border-paper-line bg-white/70 px-3 py-2.5 text-sm"
+            >
+              <option value="">Select a member…</option>
+              {otherApprovedMembers.map((m) => (
+                <option key={m.id} value={m.id}>
+                  {m.name}
+                </option>
+              ))}
+            </select>
+            <button
+              type="submit"
+              disabled={!handoverTarget || handingOver}
+              className="rounded-card bg-brick text-paper px-5 py-2.5 text-sm font-medium hover:opacity-90 transition-opacity disabled:opacity-60"
+            >
+              {handingOver ? "Transferring…" : "Transfer role"}
+            </button>
+          </div>
+          <label className="flex items-center gap-2.5 text-sm text-ink cursor-pointer">
+            <input
+              type="checkbox"
+              checked={closeCycleOnHandover}
+              onChange={(e) => setCloseCycleOnHandover(e.target.checked)}
+              className="rounded border-paper-line accent-teal"
+            />
+            <span>
+              Close current accounting cycle &amp; start a new cycle for the new Manager
+              <span className="text-muted"> (uncheck for temporary/emergency handover)</span>
+            </span>
+          </label>
         </form>
       </div>
     </div>

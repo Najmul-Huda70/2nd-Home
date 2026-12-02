@@ -1,54 +1,46 @@
 import { Request, Response } from "express";
 import * as calc from "../services/calculation.service.js";
+import * as cycleService from "../services/cycle.service.js";
 import { ApiError } from "../utils/apiError.js";
 
-function currentMonth() {
-  const now = new Date();
-  return `${now.getUTCFullYear()}-${String(now.getUTCMonth() + 1).padStart(2, "0")}`;
+/** List all accounting cycles for the mess (active + historical) */
+export async function getCycles(req: Request, res: Response) {
+  await cycleService.getOrCreateActiveCycle(req.user!.messId);
+  const cycles = await cycleService.listCycles(req.user!.messId);
+  res.json({ success: true, data: cycles });
 }
 
-/** Manager & Member (read-only): full mess-wide financial summary */
+/** Manager & Member (read-only): full mess-wide financial summary for a cycle */
 export async function getMessSummary(req: Request, res: Response) {
-  const month = (req.query.month as string) || currentMonth();
-  if (!/^\d{4}-\d{2}$/.test(month)) {
-    throw new ApiError(400, "month must be in YYYY-MM format");
-  }
-
-  const summary = await calc.getMessSummary(req.user!.messId, month);
+  const cycleId = req.query.cycleId as string | undefined;
+  const summary = await calc.getMessSummary(req.user!.messId, cycleId);
   res.json({ success: true, data: summary });
 }
 
 /** Member: own balance. Manager: any member's via ?userId= */
 export async function getMyBalance(req: Request, res: Response) {
-  const month = (req.query.month as string) || currentMonth();
+  const cycleId = req.query.cycleId as string | undefined;
   const requestedUserId = req.query.userId as string | undefined;
   const isManager = req.user!.role === "MANAGER";
   const targetUserId = isManager && requestedUserId ? requestedUserId : req.user!.userId;
 
-  const balance = await calc.getUserBalance(req.user!.messId, targetUserId, month);
-  if (!balance) throw new ApiError(404, "No balance record found for this member/month");
+  const balance = await calc.getUserBalance(req.user!.messId, targetUserId, cycleId);
+  if (!balance) throw new ApiError(404, "No balance record found for this member/cycle");
 
   res.json({ success: true, data: balance });
 }
 
-/** Manager only: lock a month and snapshot closing balances for carry-forward */
-export async function closeMonth(req: Request, res: Response) {
-  const month = (req.body?.month as string) || currentMonth();
-  if (!/^\d{4}-\d{2}$/.test(month)) {
-    throw new ApiError(400, "month must be in YYYY-MM format");
-  }
-
-  const closure = await calc.closeMonth(req.user!.messId, month, req.user!.userId);
-  res.status(201).json({ success: true, message: `Month ${month} locked`, data: closure });
-}
-
-/** Manager only: unlock a previously closed month */
-export async function reopenMonth(req: Request, res: Response) {
-  const month = (req.body?.month as string) || currentMonth();
-  if (!/^\d{4}-\d{2}$/.test(month)) {
-    throw new ApiError(400, "month must be in YYYY-MM format");
-  }
-
-  await calc.reopenMonth(req.user!.messId, month);
-  res.json({ success: true, message: `Month ${month} reopened` });
+/** Manager only: close current OPEN cycle and immediately start the next cycle */
+export async function closeCycle(req: Request, res: Response) {
+  const { label } = req.body ?? {};
+  const result = await calc.closeCurrentCycleAndStartNext(
+    req.user!.messId,
+    undefined,
+    label
+  );
+  res.status(201).json({
+    success: true,
+    message: `Cycle #${result.closedCycle.cycleNumber} closed. Cycle #${result.nextCycle.cycleNumber} is now active.`,
+    data: result,
+  });
 }

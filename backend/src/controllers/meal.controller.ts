@@ -45,19 +45,19 @@ export async function upsertSelfMeal(req: Request, res: Response) {
 
 /** Member: own meals. Manager: any member's meals via ?userId= */
 export async function getMeals(req: Request, res: Response) {
-  const month = req.query.month as string | undefined;
+  const cycleId = req.query.cycleId as string | undefined;
   const requestedUserId = req.query.userId as string | undefined;
 
   const isManager = req.user!.role === "MANAGER";
   const targetUserId = isManager && requestedUserId ? requestedUserId : req.user!.userId;
 
-  const meals = await mealService.getMealsForUser(req.user!.messId, targetUserId, month);
+  const meals = await mealService.getMealsForUser(req.user!.messId, targetUserId, cycleId);
   res.json({ success: true, data: meals });
 }
 
-/** Manager only: full mess meal log for a given month */
+/** Manager only: full mess meal log for a given cycle */
 export async function getAllMeals(req: Request, res: Response) {
-  const month = req.query.month as string | undefined;
-  const meals = await mealService.getAllMeals(req.user!.messId, month);
+  const cycleId = req.query.cycleId as string | undefined;
+  const meals = await mealService.getAllMeals(req.user!.messId, cycleId);
   res.json({ success: true, data: meals });
 }
