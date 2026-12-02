@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
+import { useState } from "react";
 import { useCurrentUser } from "./CurrentUserContext";
 
 const NAV_ITEMS = [
@@ -16,66 +17,101 @@ const NAV_ITEMS = [
 export default function Sidebar() {
   const pathname = usePathname();
   const { user, logout } = useCurrentUser();
+  const [mobileOpen, setMobileOpen] = useState(false);
 
   return (
-    <aside className="w-60 shrink-0 bg-ink text-paper min-h-screen flex flex-col">
-      <div className="px-6 py-7">
-        <span className="font-display text-2xl">2nd Home</span>
-        <p className="text-xs text-paper/60 mt-1 tracking-wide truncate">
-          {user?.mess?.name || "Mess ledger"}
-        </p>
-      </div>
-
-      <nav className="flex-1 px-3 space-y-0.5">
-        {NAV_ITEMS.filter((item) => !item.managerOnly || user?.role === "MANAGER").map(
-          (item) => {
-            const active =
-              item.href === "/dashboard"
-                ? pathname === "/dashboard"
-                : pathname.startsWith(item.href);
-            return (
-              <Link
-                key={item.href}
-                href={item.href}
-                className={`block rounded-card px-3.5 py-2.5 text-sm font-medium transition-colors ${
-                  active
-                    ? "bg-paper text-ink"
-                    : "text-paper/75 hover:bg-white/10 hover:text-paper"
-                }`}
-              >
-                {item.label}
-              </Link>
-            );
-          }
-        )}
-        {user?.isSuperAdmin && (
-          <Link
-            href="/dashboard/admin"
-            className={`block rounded-card px-3.5 py-2.5 text-sm font-medium transition-colors ${
-              pathname.startsWith("/dashboard/admin")
-                ? "bg-paper text-ink"
-                : "text-turmeric hover:bg-white/10"
-            }`}
-          >
-            Platform Admin
-          </Link>
-        )}
-      </nav>
-
-      <div className="px-6 py-5 border-t border-white/10">
-        {user && (
-          <div className="mb-3">
-            <p className="text-sm font-medium">{user.name}</p>
-            <p className="text-xs text-paper/50 capitalize">{user.role.toLowerCase()}</p>
-          </div>
-        )}
+    <>
+      {/* Mobile top bar */}
+      <div className="md:hidden fixed top-0 inset-x-0 z-30 bg-ink text-paper px-4 py-3 flex items-center justify-between border-b border-white/10 print:hidden">
+        <div>
+          <span className="font-display text-lg">2nd Home</span>
+          <span className="ml-2 text-xs text-paper/60 truncate">
+            {user?.mess?.name || "Mess ledger"}
+          </span>
+        </div>
         <button
-          onClick={logout}
-          className="text-xs text-paper/60 hover:text-turmeric transition-colors"
+          type="button"
+          onClick={() => setMobileOpen((o) => !o)}
+          className="rounded-card border border-white/15 px-3 py-1.5 text-xs font-medium text-paper hover:bg-white/10"
         >
-          Sign out
+          {mobileOpen ? "Close" : "Menu"}
         </button>
       </div>
-    </aside>
+
+      {/* Mobile backdrop */}
+      {mobileOpen && (
+        <div
+          onClick={() => setMobileOpen(false)}
+          className="md:hidden fixed inset-0 z-30 bg-black/40 print:hidden"
+        />
+      )}
+
+      {/* Fixed left sidebar with thin themed scrollbar */}
+      <aside
+        className={`fixed inset-y-0 left-0 z-40 w-60 bg-ink text-paper flex flex-col border-r border-white/10 transition-transform duration-200 print:hidden ${
+          mobileOpen ? "translate-x-0" : "-translate-x-full md:translate-x-0"
+        }`}
+      >
+        <div className="px-6 py-7 shrink-0">
+          <span className="font-display text-2xl">2nd Home</span>
+          <p className="text-xs text-paper/60 mt-1 tracking-wide truncate">
+            {user?.mess?.name || "Mess ledger"}
+          </p>
+        </div>
+
+        <nav className="flex-1 overflow-y-auto sidebar-scroll px-3 space-y-0.5">
+          {NAV_ITEMS.filter((item) => !item.managerOnly || user?.role === "MANAGER").map(
+            (item) => {
+              const active =
+                item.href === "/dashboard"
+                  ? pathname === "/dashboard"
+                  : pathname.startsWith(item.href);
+              return (
+                <Link
+                  key={item.href}
+                  href={item.href}
+                  onClick={() => setMobileOpen(false)}
+                  className={`block rounded-card px-3.5 py-2.5 text-sm font-medium transition-colors ${
+                    active
+                      ? "bg-paper text-ink"
+                      : "text-paper/75 hover:bg-white/10 hover:text-paper"
+                  }`}
+                >
+                  {item.label}
+                </Link>
+              );
+            }
+          )}
+          {user?.isSuperAdmin && (
+            <Link
+              href="/dashboard/admin"
+              onClick={() => setMobileOpen(false)}
+              className={`block rounded-card px-3.5 py-2.5 text-sm font-medium transition-colors ${
+                pathname.startsWith("/dashboard/admin")
+                  ? "bg-paper text-ink"
+                  : "text-turmeric hover:bg-white/10"
+              }`}
+            >
+              Platform Admin
+            </Link>
+          )}
+        </nav>
+
+        <div className="px-6 py-5 border-t border-white/10 shrink-0">
+          {user && (
+            <div className="mb-3">
+              <p className="text-sm font-medium truncate">{user.name}</p>
+              <p className="text-xs text-paper/50 capitalize">{user.role.toLowerCase()}</p>
+            </div>
+          )}
+          <button
+            onClick={logout}
+            className="text-xs text-paper/60 hover:text-turmeric transition-colors"
+          >
+            Sign out
+          </button>
+        </div>
+      </aside>
+    </>
   );
 }

@@ -60,6 +60,10 @@ export async function getMessSummary(messId: string, cycleId?: string) {
 
   const fixedChargesTotal = rentTotal + utilityTotal + salaryTotal + otherTotal;
   const totalExpense = bazaarTotal + fixedChargesTotal;
+  const totalDeposit = (deposits as DepositRow[]).reduce(
+    (sum: number, d: DepositRow) => sum + d.amount,
+    0
+  );
 
   const mealRate = totalMeals > 0 ? bazaarTotal / totalMeals : 0;
   const memberCount = members.length || 1;
@@ -92,6 +96,9 @@ export async function getMessSummary(messId: string, cycleId?: string) {
     };
   });
 
+  const totalOpeningBalance = perMember.reduce((sum, m) => sum + m.openingBalance, 0);
+  const cashInHand = totalOpeningBalance + totalDeposit - totalExpense;
+
   return {
     cycleId: cycle.id,
     cycleNumber: cycle.cycleNumber,
@@ -104,6 +111,8 @@ export async function getMessSummary(messId: string, cycleId?: string) {
     bazaarTotal: round2(bazaarTotal),
     fixedChargesTotal: round2(fixedChargesTotal),
     totalExpense: round2(totalExpense),
+    totalDeposit: round2(totalDeposit),
+    cashInHand: round2(cashInHand),
     mealRate: round2(mealRate),
     memberCount: members.length,
     perMember,

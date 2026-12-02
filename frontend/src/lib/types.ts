@@ -84,6 +84,8 @@ export interface MessSummary {
   bazaarTotal: number;
   fixedChargesTotal: number;
   totalExpense: number;
+  totalDeposit: number;
+  cashInHand: number;
   mealRate: number;
   memberCount: number;
   perMember: MemberBalance[];
@@ -148,6 +150,12 @@ export interface Member {
   email: string;
   role: Role;
   status: AccountStatus;
+}
+
+export interface MealMatrixResponse {
+  cycle: MessCycle;
+  members: Array<{ id: string; name: string; role: Role }>;
+  meals: Meal[];
 }
 
 export interface ApiEnvelope<T> {

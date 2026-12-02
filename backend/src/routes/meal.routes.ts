@@ -7,12 +7,15 @@ const router = Router();
 
 router.use(authenticate);
 
-// Read-only for everyone (Members see only their own via controller logic)
+// Read-only for everyone
 router.get("/", asyncHandler(mealController.getMeals));
+router.get("/matrix", asyncHandler(mealController.getMealMatrix));
 router.get("/all", requireRole("MANAGER"), asyncHandler(mealController.getAllMeals));
 
-// Write: Member self-service (today/future) + Manager (any date/member)
-router.post("/self", asyncHandler(mealController.upsertSelfMeal));
+// Write: Manager only
 router.post("/", requireRole("MANAGER"), asyncHandler(mealController.upsertMeal));
+router.post("/date", requireRole("MANAGER"), asyncHandler(mealController.ensureDateRow));
+router.put("/date", requireRole("MANAGER"), asyncHandler(mealController.saveDateRow));
+router.delete("/date/:date", requireRole("MANAGER"), asyncHandler(mealController.deleteDateRow));
 
 export default router;

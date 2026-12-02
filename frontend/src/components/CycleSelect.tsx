@@ -1,5 +1,12 @@
 "use client";
 
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
 import type { MessCycle } from "@/lib/types";
 
 function shortDate(iso: string) {
@@ -20,24 +27,30 @@ export default function CycleSelect({
   cycles,
   value,
   onChange,
+  className,
 }: {
   cycles: MessCycle[];
   value: string;
   onChange: (cycleId: string) => void;
+  className?: string;
 }) {
   if (cycles.length === 0) return null;
 
   return (
-    <select
-      value={value}
-      onChange={(e) => onChange(e.target.value)}
-      className="rounded-card border border-paper-line bg-white/70 px-3 py-2 text-sm text-ink font-mono max-w-xs sm:max-w-sm"
-    >
-      {cycles.map((c) => (
-        <option key={c.id} value={c.id}>
-          {formatCycleLabel(c)}
-        </option>
-      ))}
-    </select>
+    <Select value={value} onValueChange={onChange}>
+      <SelectTrigger
+        aria-label="Select accounting cycle"
+        className={className ?? "max-w-xs sm:max-w-sm"}
+      >
+        <SelectValue placeholder="Select cycle" />
+      </SelectTrigger>
+      <SelectContent>
+        {cycles.map((c) => (
+          <SelectItem key={c.id} value={c.id}>
+            {formatCycleLabel(c)}
+          </SelectItem>
+        ))}
+      </SelectContent>
+    </Select>
   );
 }

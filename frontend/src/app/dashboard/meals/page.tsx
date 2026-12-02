@@ -1,10 +1,14 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
+import { Plus } from "lucide-react";
 import { api, ApiRequestError } from "@/lib/api";
 import { useCurrentUser } from "@/components/CurrentUserContext";
 import CycleSelect from "@/components/CycleSelect";
-import type { Meal, Member, MessCycle } from "@/lib/types";
+import MealMatrixTable, { type MemberPointRow } from "@/components/MealMatrixTable";
+import { Button } from "@/components/ui/button";
+import { ActionTooltip } from "@/components/ui/tooltip";
+import type { MealMatrixResponse, MessCycle } from "@/lib/types";
 
 function today() {
   return new Date().toISOString().slice(0, 10);
@@ -16,30 +20,26 @@ export default function MealsPage() {
 
   const [cycles, setCycles] = useState<MessCycle[]>([]);
   const [cycleId, setCycleId] = useState("");
-  const [meals, setMeals] = useState<Meal[]>([]);
-  const [members, setMembers] = useState<Member[]>([]);
+  const [matrix, setMatrix] = useState<MealMatrixResponse | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
-  const [saving, setSaving] = useState(false);
+  const [newDate, setNewDate] = useState(today());
+  const [addingDate, setAddingDate] = useState(false);
 
-  const [form, setForm] = useState({
-    userId: "",
-    date: today(),
-    breakfast: "1",
-    lunch: "1",
-    dinner: "1",
-  });
-
-  function loadMeals(targetCycleId = cycleId) {
+  const loadMatrix = useCallback(async (targetCycleId: string) => {
     setLoading(true);
-    const base = isManager ? "/meals/all" : "/meals";
-    const path = targetCycleId ? `${base}?cycleId=${targetCycleId}` : base;
-    api
-      .get<Meal[]>(path)
-      .then(setMeals)
-      .catch(() => setError("Couldn't load meals."))
-      .finally(() => setLoading(false));
-  }
+    setError(null);
+    try {
+      const data = await api.get<MealMatrixResponse>(
+        targetCycleId ? `/meals/matrix?cycleId=${targetCycleId}` : "/meals/matrix"
+      );
+      setMatrix(data);
+    } catch (err) {
+      setError(err instanceof ApiRequestError ? err.message : "Couldn't load meals.");
+    } finally {
+      setLoading(false);
+    }
+  }, []);
 
   useEffect(() => {
     api.get<MessCycle[]>("/summary/cycles").then((list) => {
@@ -52,45 +52,100 @@ export default function MealsPage() {
   useEffect(() => {
     if (!user || !cycleId) return;
     // eslint-disable-next-line react-hooks/set-state-in-effect
-    loadMeals(cycleId);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [cycleId, user]);
+    loadMatrix(cycleId);
+  }, [cycleId, user, loadMatrix]);
 
-  useEffect(() => {
-    if (isManager) {
-      api.get<Member[]>("/users").then((data) => {
-        setMembers(data);
-        setForm((f) => ({ ...f, userId: f.userId || data[0]?.id || "" }));
-      });
+  const { dates, rows, dailyTotals, grandTotal } = useMemo(() => {
+    if (!matrix) {
+      return {
+        dates: [] as string[],
+        rows: [] as MemberPointRow[],
+        dailyTotals: {} as Record<string, number>,
+        grandTotal: 0,
+      };
     }
-  }, [isManager]);
 
-  async function handleSubmit(e: React.FormEvent) {
+    const dateSet = new Set<string>();
+    const pointsLookup = new Map<string, Record<string, number>>();
+
+    for (const m of matrix.meals) {
+      const d = m.date.slice(0, 10);
+      dateSet.add(d);
+      const userMap = pointsLookup.get(m.userId) ?? {};
+      const pts = Number(m.breakfast) + Number(m.lunch) + Number(m.dinner);
+      userMap[d] = Math.round(((userMap[d] ?? 0) + pts) * 100) / 100;
+      pointsLookup.set(m.userId, userMap);
+    }
+
+    const sortedDates = Array.from(dateSet).sort((a, b) => b.localeCompare(a));
+
+    const totalsByDate: Record<string, number> = {};
+    for (const d of sortedDates) totalsByDate[d] = 0;
+
+    let totalAll = 0;
+    const memberRows: MemberPointRow[] = matrix.members.map((member) => {
+      const pointsByDate = pointsLookup.get(member.id) ?? {};
+      let memberTotal = 0;
+      for (const d of sortedDates) {
+        const val = pointsByDate[d] ?? 0;
+        memberTotal += val;
+        totalsByDate[d] = (totalsByDate[d] ?? 0) + val;
+      }
+      totalAll += memberTotal;
+      return {
+        userId: member.id,
+        name: member.name,
+        role: member.role,
+        pointsByDate,
+        total: memberTotal,
+      };
+    });
+
+    return {
+      dates: sortedDates,
+      rows: memberRows,
+      dailyTotals: totalsByDate,
+      grandTotal: totalAll,
+    };
+  }, [matrix]);
+
+  async function handleAddDateRow(e: React.FormEvent) {
     e.preventDefault();
-    setSaving(true);
+    if (!newDate) return;
+    setAddingDate(true);
     setError(null);
     try {
-      if (isManager) {
-        await api.post("/meals", {
-          userId: form.userId,
-          date: form.date,
-          breakfast: Number(form.breakfast),
-          lunch: Number(form.lunch),
-          dinner: Number(form.dinner),
-        });
-      } else {
-        await api.post("/meals/self", {
-          date: form.date,
-          breakfast: Number(form.breakfast),
-          lunch: Number(form.lunch),
-          dinner: Number(form.dinner),
-        });
-      }
-      loadMeals();
+      await api.post("/meals/date", { date: newDate });
+      await loadMatrix(cycleId);
     } catch (err) {
-      setError(err instanceof ApiRequestError ? err.message : "Couldn't save the entry.");
+      setError(err instanceof ApiRequestError ? err.message : "Couldn't add date.");
     } finally {
-      setSaving(false);
+      setAddingDate(false);
+    }
+  }
+
+  async function handleSaveEdits(
+    updatesByDate: Array<{ date: string; entries: Array<{ userId: string; points: number }> }>
+  ) {
+    setError(null);
+    try {
+      await Promise.all(
+        updatesByDate.map((u) => api.put("/meals/date", { date: u.date, entries: u.entries }))
+      );
+      await loadMatrix(cycleId);
+    } catch (err) {
+      setError(err instanceof ApiRequestError ? err.message : "Couldn't save changes.");
+      throw err;
+    }
+  }
+
+  async function handleDeleteDate(date: string) {
+    setError(null);
+    try {
+      await api.delete(`/meals/date/${date}`);
+      await loadMatrix(cycleId);
+    } catch (err) {
+      setError(err instanceof ApiRequestError ? err.message : "Couldn't delete date.");
     }
   }
 
@@ -99,142 +154,63 @@ export default function MealsPage() {
 
   return (
     <div>
-      <div className="flex flex-wrap items-start justify-between gap-4 mb-8">
+      <header className="flex flex-wrap items-start justify-between gap-4 mb-6">
         <div>
           <p className="text-xs uppercase tracking-widest text-muted mb-1">Meals</p>
-          <h1 className="font-display text-3xl text-ink">Meal ledger</h1>
+          <h1 className="font-display text-3xl text-ink">Meal point ledger</h1>
         </div>
-        <CycleSelect cycles={cycles} value={cycleId} onChange={setCycleId} />
-      </div>
 
-      {user && isCycleOpen && (
-        <form
-          onSubmit={handleSubmit}
-          className="ledger-card p-6 mb-6 grid grid-cols-2 sm:grid-cols-6 gap-3 items-end"
-        >
-          {isManager ? (
-            <div className="col-span-2 sm:col-span-2">
-              <label className="block text-xs text-muted mb-1.5">Member</label>
-              <select
-                value={form.userId}
-                onChange={(e) => setForm({ ...form, userId: e.target.value })}
-                className="w-full rounded-card border border-paper-line bg-white/70 px-3 py-2 text-sm"
-              >
-                {members.map((m) => (
-                  <option key={m.id} value={m.id}>
-                    {m.name}
-                  </option>
-                ))}
-              </select>
-            </div>
-          ) : (
-            <div className="col-span-2 sm:col-span-2 flex items-center">
-              <p className="text-xs text-muted">
-                Toggle your own meals for <strong>today or upcoming days</strong>.
-              </p>
-            </div>
-          )}
-          <div>
-            <label className="block text-xs text-muted mb-1.5">Date</label>
-            <input
-              type="date"
-              min={isManager ? undefined : today()}
-              value={form.date}
-              onChange={(e) => setForm({ ...form, date: e.target.value })}
-              className="w-full rounded-card border border-paper-line bg-white/70 px-3 py-2 text-sm font-mono"
-            />
-          </div>
-          <div>
-            <label className="block text-xs text-muted mb-1.5">Breakfast</label>
-            <input
-              type="number"
-              step="0.5"
-              min="0"
-              value={form.breakfast}
-              onChange={(e) => setForm({ ...form, breakfast: e.target.value })}
-              className="w-full rounded-card border border-paper-line bg-white/70 px-3 py-2 text-sm font-mono"
-            />
-          </div>
-          <div>
-            <label className="block text-xs text-muted mb-1.5">Lunch</label>
-            <input
-              type="number"
-              step="0.5"
-              min="0"
-              value={form.lunch}
-              onChange={(e) => setForm({ ...form, lunch: e.target.value })}
-              className="w-full rounded-card border border-paper-line bg-white/70 px-3 py-2 text-sm font-mono"
-            />
-          </div>
-          <div className="flex gap-2">
-            <div className="flex-1">
-              <label className="block text-xs text-muted mb-1.5">Dinner</label>
+        <div className="flex flex-wrap items-center gap-2">
+          {isManager && isCycleOpen && (
+            <form onSubmit={handleAddDateRow} className="flex items-center gap-1.5">
               <input
-                type="number"
-                step="0.5"
-                min="0"
-                value={form.dinner}
-                onChange={(e) => setForm({ ...form, dinner: e.target.value })}
-                className="w-full rounded-card border border-paper-line bg-white/70 px-3 py-2 text-sm font-mono"
+                type="date"
+                aria-label="New meal date"
+                value={newDate}
+                onChange={(e) => setNewDate(e.target.value)}
+                className="h-9 rounded-card border border-paper-line bg-white/70 px-3 text-sm font-mono text-ink"
               />
-            </div>
-          </div>
-          <div className="col-span-2 sm:col-span-6 flex items-center justify-between">
-            {error && <p className="text-brick text-sm">{error}</p>}
-            <button
-              type="submit"
-              disabled={saving || !form.userId}
-              className="ml-auto rounded-card bg-ink text-paper px-5 py-2.5 text-sm font-medium hover:bg-ink-soft transition-colors disabled:opacity-60"
-            >
-              {saving ? "Saving…" : "Save entry"}
-            </button>
-          </div>
-        </form>
+              <ActionTooltip label="Add date column (0 points)">
+                <Button
+                  type="submit"
+                  size="icon"
+                  disabled={addingDate}
+                  aria-label="Add date column"
+                >
+                  <Plus className="h-4 w-4" />
+                </Button>
+              </ActionTooltip>
+            </form>
+          )}
+          <CycleSelect cycles={cycles} value={cycleId} onChange={setCycleId} />
+        </div>
+      </header>
+
+      {error && (
+        <div
+          role="alert"
+          className="mb-6 rounded-card bg-brick-soft/40 border border-brick/30 text-ink text-sm px-4 py-3"
+        >
+          {error}
+        </div>
       )}
 
-      <div className="ledger-card overflow-hidden">
-        <p className="text-xs uppercase tracking-widest text-muted px-6 pt-5 pb-3">
-          {isManager ? "All members" : "Your meals"} —{" "}
-          {selectedCycle ? `Cycle #${selectedCycle.cycleNumber}` : "Current cycle"}
-        </p>
-        {loading ? (
-          <p className="px-6 pb-5 text-sm text-muted">Loading…</p>
-        ) : meals.length === 0 ? (
-          <p className="px-6 pb-5 text-sm text-muted">No meals recorded yet this month.</p>
-        ) : (
-          <table className="w-full text-sm">
-            <thead>
-              <tr className="text-left text-muted border-b border-paper-line">
-                <th className="px-6 py-2.5 font-medium">Date</th>
-                {isManager && <th className="px-3 py-2.5 font-medium">Member</th>}
-                <th className="px-3 py-2.5 font-medium text-right">Breakfast</th>
-                <th className="px-3 py-2.5 font-medium text-right">Lunch</th>
-                <th className="px-3 py-2.5 font-medium text-right">Dinner</th>
-                <th className="px-6 py-2.5 font-medium text-right">Total</th>
-              </tr>
-            </thead>
-            <tbody className="font-mono">
-              {meals.map((m) => (
-                <tr key={m.id} className="border-b border-paper-line last:border-0">
-                  <td className="px-6 py-3 font-body">
-                    {new Date(m.date).toLocaleDateString(undefined, {
-                      day: "2-digit",
-                      month: "short",
-                    })}
-                  </td>
-                  {isManager && <td className="px-3 py-3 font-body">{m.user?.name}</td>}
-                  <td className="px-3 py-3 text-right">{m.breakfast}</td>
-                  <td className="px-3 py-3 text-right">{m.lunch}</td>
-                  <td className="px-3 py-3 text-right">{m.dinner}</td>
-                  <td className="px-6 py-3 text-right font-medium">
-                    {m.breakfast + m.lunch + m.dinner}
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        )}
-      </div>
+      {loading || !matrix || !user ? (
+        <p className="text-muted text-sm">Loading meal point ledger…</p>
+      ) : (
+        <MealMatrixTable
+          cycleNumber={matrix.cycle.cycleNumber}
+          isCycleOpen={matrix.cycle.status === "OPEN"}
+          isManager={isManager}
+          currentUserId={user.id}
+          dates={dates}
+          rows={rows}
+          dailyTotals={dailyTotals}
+          grandTotal={grandTotal}
+          onSaveEdits={handleSaveEdits}
+          onDeleteDate={handleDeleteDate}
+        />
+      )}
     </div>
   );
 }
