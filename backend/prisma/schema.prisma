@@ -120,8 +120,8 @@ model User {
   @@map("users")
 }
 
-// One row per member per date per cycle. Breakfast/Lunch/Dinner are stored as
-// counts (0, 0.5, 1, 2 ...) so guest meals / half meals are supported.
+// One row per member per date per cycle. Stored as meal points (0, 0.5, 1, 2 ...)
+// so half meals / guest meals are supported.
 model Meal {
   id        String    @id @default(cuid())
   messId    String
@@ -132,9 +132,7 @@ model Meal {
   user      User      @relation(fields: [userId], references: [id], onDelete: Cascade)
 
   date      DateTime @db.Date
-  breakfast Float    @default(0)
-  lunch     Float    @default(0)
-  dinner    Float    @default(0)
+  points    Float    @default(0)
 
   recordedBy String?
 

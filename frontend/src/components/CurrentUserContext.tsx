@@ -1,6 +1,6 @@
 "use client";
 
-import { createContext, useContext, useEffect, useState } from "react";
+import { createContext, useCallback, useContext, useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import { api } from "@/lib/api";
 import { clearToken, getToken } from "@/lib/auth";
@@ -39,13 +39,18 @@ export function CurrentUserProvider({ children }: { children: React.ReactNode })
       .finally(() => setLoading(false));
   }, [router]);
 
-  function logout() {
+  const logout = useCallback(() => {
     clearToken();
     router.replace("/login");
-  }
+  }, [router]);
+
+  const value = useMemo(
+    () => ({ user, loading, logout }),
+    [user, loading, logout]
+  );
 
   return (
-    <CurrentUserContext.Provider value={{ user, loading, logout }}>
+    <CurrentUserContext.Provider value={value}>
       {children}
     </CurrentUserContext.Provider>
   );

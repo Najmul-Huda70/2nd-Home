@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo } from "react";
+import { memo, useMemo } from "react";
 import { useQuery } from "@tanstack/react-query";
 import {
   Area,
@@ -71,7 +71,7 @@ function CustomTooltip({
   );
 }
 
-export default function CycleMealRateChart() {
+function CycleMealRateChart() {
   const { data: trend = [], isLoading } = useQuery({
     queryKey: ["summary", "trend"],
     queryFn: () => api.get<CycleTrendPoint[]>("/summary/trend"),
@@ -95,7 +95,11 @@ export default function CycleMealRateChart() {
           ) : chartData.length === 0 ? (
             <p className="px-3 text-sm text-muted">No cycle data available yet.</p>
           ) : (
-            <div className="h-64 w-full">
+            <div
+              className="h-64 w-full"
+              role="img"
+              aria-label="Cycle-wise meal rate trend chart"
+            >
               <ResponsiveContainer width="100%" height="100%">
                 <AreaChart data={chartData} margin={{ top: 10, right: 14, left: 0, bottom: 0 }}>
                   <defs>
@@ -137,3 +141,5 @@ export default function CycleMealRateChart() {
     </section>
   );
 }
+
+export default memo(CycleMealRateChart);

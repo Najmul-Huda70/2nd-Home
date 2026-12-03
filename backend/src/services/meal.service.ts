@@ -6,15 +6,13 @@ interface UpsertMealInput {
   messId: string;
   userId: string;
   date: string; // ISO date, e.g. "2026-08-12"
-  breakfast: number;
-  lunch: number;
-  dinner: number;
+  points: number;
   recordedBy: string;
 }
 
 /** Records or updates a meal in the mess's current OPEN cycle. */
 export async function upsertMeal(input: UpsertMealInput) {
-  const { messId, userId, date, breakfast, lunch, dinner, recordedBy } = input;
+  const { messId, userId, date, points, recordedBy } = input;
 
   const activeCycle = await getOrCreateActiveCycle(messId);
 
@@ -23,8 +21,8 @@ export async function upsertMeal(input: UpsertMealInput) {
     throw new ApiError(400, "Meals can only be recorded for approved members of your mess");
   }
 
-  for (const [label, value] of Object.entries({ breakfast, lunch, dinner })) {
-    if (value < 0) throw new ApiError(400, `${label} count cannot be negative`);
+  if (points < 0 || Number.isNaN(points)) {
+    throw new ApiError(400, "Points cannot be negative");
   }
 
   return prisma.meal.upsert({
@@ -35,15 +33,13 @@ export async function upsertMeal(input: UpsertMealInput) {
         date: new Date(date),
       },
     },
-    update: { breakfast, lunch, dinner, recordedBy },
+    update: { points, recordedBy },
     create: {
       messId,
       cycleId: activeCycle.id,
       userId,
       date: new Date(date),
-      breakfast,
-      lunch,
-      dinner,
+      points,
       recordedBy,
     },
   });
@@ -66,9 +62,7 @@ export async function ensureDateRow(messId: string, date: string, recordedBy: st
       cycleId: activeCycle.id,
       userId: m.id,
       date: targetDate,
-      breakfast: 0,
-      lunch: 0,
-      dinner: 0,
+      points: 0,
       recordedBy,
     })),
     skipDuplicates: true,
@@ -106,9 +100,7 @@ export async function saveDateRow(
           },
         },
         update: {
-          breakfast: entry.points,
-          lunch: 0,
-          dinner: 0,
+          points: entry.points,
           recordedBy,
         },
         create: {
@@ -116,9 +108,7 @@ export async function saveDateRow(
           cycleId: activeCycle.id,
           userId: entry.userId,
           date: targetDate,
-          breakfast: entry.points,
-          lunch: 0,
-          dinner: 0,
+          points: entry.points,
           recordedBy,
         },
       })

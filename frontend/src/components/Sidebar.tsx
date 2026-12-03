@@ -33,6 +33,9 @@ export default function Sidebar() {
         <button
           type="button"
           onClick={() => setMobileOpen((o) => !o)}
+          aria-expanded={mobileOpen}
+          aria-controls="dashboard-sidebar"
+          aria-label={mobileOpen ? "Close navigation menu" : "Open navigation menu"}
           className="rounded-card border border-white/15 px-3 py-1.5 text-xs font-medium text-paper hover:bg-white/10"
         >
           {mobileOpen ? "Close" : "Menu"}
@@ -42,6 +45,7 @@ export default function Sidebar() {
       {/* Mobile backdrop */}
       {mobileOpen && (
         <div
+          aria-hidden="true"
           onClick={() => setMobileOpen(false)}
           className="md:hidden fixed inset-0 z-30 bg-black/40 print:hidden"
         />
@@ -49,6 +53,8 @@ export default function Sidebar() {
 
       {/* Fixed left sidebar with thin themed scrollbar */}
       <aside
+        id="dashboard-sidebar"
+        aria-label="Sidebar navigation"
         className={`fixed inset-y-0 left-0 z-40 w-60 bg-ink text-paper flex flex-col border-r border-white/10 transition-transform duration-200 print:hidden ${
           mobileOpen ? "translate-x-0" : "-translate-x-full md:translate-x-0"
         }`}
@@ -60,7 +66,7 @@ export default function Sidebar() {
           </p>
         </div>
 
-        <nav className="flex-1 overflow-y-auto sidebar-scroll px-3 space-y-0.5">
+        <nav aria-label="Primary navigation" className="flex-1 overflow-y-auto sidebar-scroll px-3 space-y-0.5">
           {NAV_ITEMS.filter((item) => !item.managerOnly || user?.role === "MANAGER").map(
             (item) => {
               const active =
@@ -71,6 +77,7 @@ export default function Sidebar() {
                 <Link
                   key={item.href}
                   href={item.href}
+                  aria-current={active ? "page" : undefined}
                   onClick={() => setMobileOpen(false)}
                   className={`block rounded-card px-3.5 py-2.5 text-sm font-medium transition-colors ${
                     active
@@ -86,6 +93,7 @@ export default function Sidebar() {
           {user?.isSuperAdmin && (
             <Link
               href="/dashboard/admin"
+              aria-current={pathname.startsWith("/dashboard/admin") ? "page" : undefined}
               onClick={() => setMobileOpen(false)}
               className={`block rounded-card px-3.5 py-2.5 text-sm font-medium transition-colors ${
                 pathname.startsWith("/dashboard/admin")

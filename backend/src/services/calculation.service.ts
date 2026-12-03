@@ -14,9 +14,7 @@ import { getOrCreateActiveCycle, resolveCycle } from "./cycle.service.js";
 
 interface MealRow {
   userId: string;
-  breakfast: number;
-  lunch: number;
-  dinner: number;
+  points: number;
 }
 
 interface DepositRow {
@@ -49,7 +47,7 @@ export async function getMessSummary(messId: string, cycleId?: string): Promise<
   const openingBalances = (prevCycle?.balancesJson as Record<string, number> | null) ?? {};
 
   const totalMeals = (meals as MealRow[]).reduce(
-    (sum: number, m: MealRow) => sum + m.breakfast + m.lunch + m.dinner,
+    (sum: number, m: MealRow) => sum + m.points,
     0
   );
 
@@ -73,7 +71,7 @@ export async function getMessSummary(messId: string, cycleId?: string): Promise<
   const perMember = (members as MemberRow[]).map((member: MemberRow) => {
     const memberMeals = (meals as MealRow[])
       .filter((m: MealRow) => m.userId === member.id)
-      .reduce((sum: number, m: MealRow) => sum + m.breakfast + m.lunch + m.dinner, 0);
+      .reduce((sum: number, m: MealRow) => sum + m.points, 0);
 
     const memberDeposit = (deposits as DepositRow[])
       .filter((d: DepositRow) => d.userId === member.id)
@@ -185,7 +183,7 @@ export async function getCycleTrend(messId: string): Promise<CycleTrendPoint[]> 
     }),
     prisma.meal.findMany({
       where: { messId },
-      select: { cycleId: true, breakfast: true, lunch: true, dinner: true },
+      select: { cycleId: true, points: true },
     }),
     prisma.expense.findMany({
       where: { messId },
@@ -195,8 +193,7 @@ export async function getCycleTrend(messId: string): Promise<CycleTrendPoint[]> 
 
   const mealsByCycle = new Map<string, number>();
   for (const m of meals) {
-    const pts = m.breakfast + m.lunch + m.dinner;
-    mealsByCycle.set(m.cycleId, (mealsByCycle.get(m.cycleId) ?? 0) + pts);
+    mealsByCycle.set(m.cycleId, (mealsByCycle.get(m.cycleId) ?? 0) + m.points);
   }
 
   const bazaarByCycle = new Map<string, number>();

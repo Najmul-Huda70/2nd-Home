@@ -4,20 +4,14 @@ import { ApiError } from "../utils/apiError.js";
 
 /** Manager only */
 export async function upsertMeal(req: Request, res: Response) {
-  const { userId, date, points, breakfast = 0, lunch = 0, dinner = 0 } = req.body ?? {};
+  const { userId, date, points = 0 } = req.body ?? {};
   if (!userId || !date) throw new ApiError(400, "userId and date are required");
-
-  const resolvedBreakfast = points !== undefined ? Number(points) : Number(breakfast);
-  const resolvedLunch = points !== undefined ? 0 : Number(lunch);
-  const resolvedDinner = points !== undefined ? 0 : Number(dinner);
 
   const meal = await mealService.upsertMeal({
     messId: req.user!.messId,
     userId,
     date,
-    breakfast: resolvedBreakfast,
-    lunch: resolvedLunch,
-    dinner: resolvedDinner,
+    points: Number(points),
     recordedBy: req.user!.userId,
   });
 

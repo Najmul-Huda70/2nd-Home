@@ -1,14 +1,35 @@
 "use client";
 
+import dynamic from "next/dynamic";
 import { useCallback, useMemo, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { api, ApiRequestError } from "@/lib/api";
 import { useIsMobile } from "@/lib/useIsMobile";
 import { useCurrentUser } from "@/components/CurrentUserContext";
 import CycleHeaderMeta from "@/components/CycleHeaderMeta";
-import MealMatrixTable, { type MemberPointRow } from "@/components/MealMatrixTable";
-import { MobileMealHistoryView } from "@/components/MobileMemberHistory";
+import type { MemberPointRow } from "@/components/MealMatrixTable";
 import type { MealMatrixResponse } from "@/lib/types";
+
+const MealMatrixTable = dynamic(() => import("@/components/MealMatrixTable"), {
+  loading: () => (
+    <div
+      className="h-72 rounded-card border border-paper-line bg-white/50 animate-pulse"
+      aria-hidden="true"
+    />
+  ),
+});
+
+const MobileMealHistoryView = dynamic(
+  () => import("@/components/MobileMemberHistory").then((m) => m.MobileMealHistoryView),
+  {
+    loading: () => (
+      <div
+        className="h-72 rounded-card border border-paper-line bg-white/50 animate-pulse"
+        aria-hidden="true"
+      />
+    ),
+  }
+);
 
 export default function MealsPage() {
   const { user } = useCurrentUser();
@@ -60,7 +81,7 @@ export default function MealsPage() {
       const d = m.date.slice(0, 10);
       dateSet.add(d);
       const userMap = pointsLookup.get(m.userId) ?? {};
-      const pts = Number(m.breakfast) + Number(m.lunch) + Number(m.dinner);
+      const pts = Number(m.points);
       userMap[d] = Math.round(((userMap[d] ?? 0) + pts) * 100) / 100;
       pointsLookup.set(m.userId, userMap);
     }

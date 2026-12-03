@@ -61,8 +61,8 @@ describe("calculation.service", () => {
       { id: "u2", name: "Arif" },
     ]);
     mockPrisma.meal.findMany.mockResolvedValue([
-      { userId: "u1", breakfast: 1, lunch: 1, dinner: 1 }, // 3 meals
-      { userId: "u2", breakfast: 0.5, lunch: 1, dinner: 0.5 }, // 2 meals -> total 5
+      { userId: "u1", points: 3 }, // 3 meals
+      { userId: "u2", points: 2 }, // 2 meals -> total 5
     ]);
     mockPrisma.expense.findMany.mockResolvedValue([
       { type: "BAZAAR", amount: 500 }, // mealRate = 500 / 5 = 100
@@ -124,8 +124,8 @@ describe("calculation.service", () => {
       { id: "u2", name: "Arif" },
     ]);
     mockPrisma.meal.findMany.mockResolvedValue([
-      { userId: "u1", breakfast: 0, lunch: 2, dinner: 0 },
-      { userId: "u2", breakfast: 0, lunch: 2, dinner: 0 },
+      { userId: "u1", points: 2 },
+      { userId: "u2", points: 2 },
     ]);
     mockPrisma.expense.findMany.mockResolvedValue([{ type: "BAZAAR", amount: 400 }]);
     mockPrisma.deposit.findMany.mockResolvedValue([{ userId: "u2", amount: 300 }]);
@@ -187,7 +187,7 @@ describe("calculation.service", () => {
     mockCycleService.resolveCycle.mockResolvedValue(active);
     mockPrisma.user.findMany.mockResolvedValue([{ id: "u1", name: "Tanvir" }]);
     mockPrisma.meal.findMany.mockResolvedValue([
-      { userId: "u1", breakfast: 1, lunch: 1, dinner: 0 },
+      { userId: "u1", points: 2 },
     ]);
     mockPrisma.expense.findMany.mockResolvedValue([{ type: "BAZAAR", amount: 200 }]);
     mockPrisma.deposit.findMany.mockResolvedValue([{ userId: "u1", amount: 350 }]);

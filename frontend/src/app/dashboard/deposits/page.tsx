@@ -1,18 +1,39 @@
 "use client";
 
+import dynamic from "next/dynamic";
 import { useCallback, useMemo, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { api, ApiRequestError } from "@/lib/api";
 import { useIsMobile } from "@/lib/useIsMobile";
 import { useCurrentUser } from "@/components/CurrentUserContext";
 import CycleHeaderMeta from "@/components/CycleHeaderMeta";
-import DepositMatrixTable, {
+import {
   OPENING_COL_KEY,
   type DepositCellData,
   type MemberDepositRow,
 } from "@/components/DepositMatrixTable";
-import { MobileDepositHistoryView } from "@/components/MobileMemberHistory";
 import type { DepositMatrixResponse } from "@/lib/types";
+
+const DepositMatrixTable = dynamic(() => import("@/components/DepositMatrixTable"), {
+  loading: () => (
+    <div
+      className="h-72 rounded-card border border-paper-line bg-white/50 animate-pulse"
+      aria-hidden="true"
+    />
+  ),
+});
+
+const MobileDepositHistoryView = dynamic(
+  () => import("@/components/MobileMemberHistory").then((m) => m.MobileDepositHistoryView),
+  {
+    loading: () => (
+      <div
+        className="h-72 rounded-card border border-paper-line bg-white/50 animate-pulse"
+        aria-hidden="true"
+      />
+    ),
+  }
+);
 
 export default function DepositsPage() {
   const { user } = useCurrentUser();

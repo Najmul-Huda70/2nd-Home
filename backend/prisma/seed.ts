@@ -20,9 +20,7 @@ function round2(n: number) {
 interface CycleMealSeed {
   userId: string;
   date: Date;
-  breakfast: number;
-  lunch: number;
-  dinner: number;
+  points: number;
 }
 
 interface CycleExpenseSeed {
@@ -46,7 +44,7 @@ function computeBalances(
   expenses: CycleExpenseSeed[],
   deposits: CycleDepositSeed[]
 ): Record<string, number> {
-  const totalMeals = meals.reduce((s, m) => s + m.breakfast + m.lunch + m.dinner, 0);
+  const totalMeals = meals.reduce((s, m) => s + m.points, 0);
   const bazaar = expenses
     .filter((e) => e.type === "BAZAAR")
     .reduce((s, e) => s + e.amount, 0);
@@ -61,7 +59,7 @@ function computeBalances(
   for (const id of memberIds) {
     const mCount = meals
       .filter((m) => m.userId === id)
-      .reduce((s, m) => s + m.breakfast + m.lunch + m.dinner, 0);
+      .reduce((s, m) => s + m.points, 0);
     const dep = deposits
       .filter((d) => d.userId === id)
       .reduce((s, d) => s + d.amount, 0);
@@ -111,18 +109,14 @@ async function seedCycleData(params: {
     const date = daysAgo(startDaysAgo - dayOffset);
 
     for (let idx = 0; idx < memberIds.length; idx++) {
-      // Deterministic realistic variation (some half/guest meals or skipped breakfasts)
+      // Deterministic realistic variation (some half/guest meals or skipped meals)
       const pattern = (dayOffset + idx) % 7;
-      const breakfast = pattern === 0 ? 0 : 1;
-      const lunch = pattern === 3 ? 2 : 1;
-      const dinner = pattern === 5 ? 0 : 1;
+      const points = pattern === 0 ? 2 : pattern === 3 ? 4 : pattern === 5 ? 2 : 3;
 
       meals.push({
         userId: memberIds[idx],
         date,
-        breakfast,
-        lunch,
-        dinner,
+        points,
       });
     }
 
@@ -179,9 +173,7 @@ async function seedCycleData(params: {
       cycleId: cycle.id,
       userId: m.userId,
       date: m.date,
-      breakfast: m.breakfast,
-      lunch: m.lunch,
-      dinner: m.dinner,
+      points: m.points,
       recordedBy: managerId,
     })),
   });

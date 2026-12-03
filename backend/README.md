@@ -36,7 +36,7 @@ pnpm dev                  # starts on http://localhost:5000
 | POST | `/users/handover` | Manager | `{ newManagerId }` |
 | GET | `/meals?month=YYYY-MM` | Approved | own meals (Manager can pass `?userId=`) |
 | GET | `/meals/all?month=YYYY-MM` | Manager | full mess meal log |
-| POST | `/meals` | Manager | `{ userId, date, breakfast, lunch, dinner }` |
+| POST | `/meals` | Manager | `{ userId, date, points }` |
 | GET | `/expenses?month=YYYY-MM` | Approved | bazaar/rent/utility/salary log |
 | POST | `/expenses` | Manager | `{ type, amount, date, description }` |
 | DELETE | `/expenses/:id` | Manager | |

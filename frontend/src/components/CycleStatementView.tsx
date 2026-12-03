@@ -265,103 +265,61 @@ export default function CycleStatementView({
 
         {/* Meals Section */}
         <h2 className="text-xs uppercase tracking-widest text-neutral-800 font-semibold mb-2">
-          Meals
+          Meals (Points)
         </h2>
-        {mealData.memberBreakdown.length === 0 ? (
+        {chronologicalDates.length === 0 ? (
           <p className="text-xs text-neutral-600 mb-6">No meals recorded in this cycle.</p>
         ) : (
-          <>
-            <table className="w-full text-xs border-collapse border border-black mb-4 text-black">
-              <thead>
-                <tr className="bg-neutral-100 border-b border-black text-left">
-                  <th className="p-2 border-r border-neutral-400">Member</th>
-                  <th className="p-2 border-r border-neutral-400 text-right">Breakfast</th>
-                  <th className="p-2 border-r border-neutral-400 text-right">Lunch</th>
-                  <th className="p-2 border-r border-neutral-400 text-right">Dinner</th>
-                  <th className="p-2 text-right">Total Meals</th>
-                </tr>
-              </thead>
-              <tbody className="font-mono">
-                {mealData.memberBreakdown.map((m) => (
-                  <tr key={m.userId} className="border-b border-neutral-300">
-                    <td className="p-2 border-r border-neutral-300 font-body">{m.name}</td>
-                    <td className="p-2 border-r border-neutral-300 text-right">{m.breakfast}</td>
-                    <td className="p-2 border-r border-neutral-300 text-right">{m.lunch}</td>
-                    <td className="p-2 border-r border-neutral-300 text-right">{m.dinner}</td>
-                    <td className="p-2 text-right font-semibold">{m.total}</td>
-                  </tr>
+          <table className="w-full text-[11px] border-collapse border border-black mb-6 text-black">
+            <thead>
+              <tr className="bg-neutral-100 border-b border-black text-left">
+                <th className="px-2 py-1.5 border-r border-neutral-400">Date</th>
+                {mealData.rows.map((m) => (
+                  <th
+                    key={m.userId}
+                    className="px-2 py-1.5 border-r border-neutral-400 text-right"
+                  >
+                    {m.name.split(" ")[0]}
+                  </th>
                 ))}
-              </tbody>
-              <tfoot className="font-mono font-semibold bg-neutral-100 border-t border-black">
-                <tr>
-                  <td className="p-2 border-r border-neutral-400 font-body">Total</td>
-                  <td className="p-2 border-r border-neutral-400 text-right">
-                    {mealData.totalsBld.breakfast}
+                <th className="px-2 py-1.5 text-right">Day Total</th>
+              </tr>
+            </thead>
+            <tbody className="font-mono">
+              {chronologicalDates.map((d) => (
+                <tr key={d} className="border-b border-neutral-300">
+                  <td className="px-2 py-1 border-r border-neutral-300 whitespace-nowrap">
+                    {new Date(`${d}T00:00:00`).toLocaleDateString()}
                   </td>
-                  <td className="p-2 border-r border-neutral-400 text-right">
-                    {mealData.totalsBld.lunch}
-                  </td>
-                  <td className="p-2 border-r border-neutral-400 text-right">
-                    {mealData.totalsBld.dinner}
-                  </td>
-                  <td className="p-2 text-right">{mealData.totalsBld.total}</td>
-                </tr>
-              </tfoot>
-            </table>
-
-            {chronologicalDates.length > 0 && mealData.rows.length <= 10 && (
-              <table className="w-full text-[11px] border-collapse border border-black mb-6 text-black">
-                <thead>
-                  <tr className="bg-neutral-100 border-b border-black text-left">
-                    <th className="px-2 py-1.5 border-r border-neutral-400">Date</th>
-                    {mealData.rows.map((m) => (
-                      <th
-                        key={m.userId}
-                        className="px-2 py-1.5 border-r border-neutral-400 text-right"
-                      >
-                        {m.name.split(" ")[0]}
-                      </th>
-                    ))}
-                    <th className="px-2 py-1.5 text-right">Day Total</th>
-                  </tr>
-                </thead>
-                <tbody className="font-mono">
-                  {chronologicalDates.map((d) => (
-                    <tr key={d} className="border-b border-neutral-300">
-                      <td className="px-2 py-1 border-r border-neutral-300 whitespace-nowrap">
-                        {new Date(`${d}T00:00:00`).toLocaleDateString()}
-                      </td>
-                      {mealData.rows.map((m) => (
-                        <td
-                          key={m.userId}
-                          className="px-2 py-1 border-r border-neutral-300 text-right"
-                        >
-                          {m.pointsByDate[d] ?? 0}
-                        </td>
-                      ))}
-                      <td className="px-2 py-1 text-right font-semibold">
-                        {mealData.dailyTotals[d] ?? 0}
-                      </td>
-                    </tr>
+                  {mealData.rows.map((m) => (
+                    <td
+                      key={m.userId}
+                      className="px-2 py-1 border-r border-neutral-300 text-right"
+                    >
+                      {m.pointsByDate[d] ?? 0}
+                    </td>
                   ))}
-                </tbody>
-                <tfoot className="font-mono font-semibold bg-neutral-100 border-t border-black">
-                  <tr>
-                    <td className="px-2 py-1.5 border-r border-neutral-400 font-body">Total</td>
-                    {mealData.rows.map((m) => (
-                      <td
-                        key={m.userId}
-                        className="px-2 py-1.5 border-r border-neutral-400 text-right"
-                      >
-                        {m.total}
-                      </td>
-                    ))}
-                    <td className="px-2 py-1.5 text-right">{mealData.grandTotal}</td>
-                  </tr>
-                </tfoot>
-              </table>
-            )}
-          </>
+                  <td className="px-2 py-1 text-right font-semibold">
+                    {mealData.dailyTotals[d] ?? 0}
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+            <tfoot className="font-mono font-semibold bg-neutral-100 border-t border-black">
+              <tr>
+                <td className="px-2 py-1.5 border-r border-neutral-400 font-body">Total</td>
+                {mealData.rows.map((m) => (
+                  <td
+                    key={m.userId}
+                    className="px-2 py-1.5 border-r border-neutral-400 text-right"
+                  >
+                    {m.total}
+                  </td>
+                ))}
+                <td className="px-2 py-1.5 text-right">{mealData.grandTotal}</td>
+              </tr>
+            </tfoot>
+          </table>
         )}
 
         {/* Expenses Section */}

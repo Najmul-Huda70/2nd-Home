@@ -6,15 +6,6 @@ import {
 } from "@/components/DepositMatrixTable";
 import type { MemberPointRow } from "@/components/MealMatrixTable";
 
-export interface MealSummaryByMember {
-  userId: string;
-  name: string;
-  breakfast: number;
-  lunch: number;
-  dinner: number;
-  total: number;
-}
-
 export function buildMealData(mealMatrix: MealMatrixResponse | undefined) {
   if (!mealMatrix) {
     return {
@@ -22,32 +13,19 @@ export function buildMealData(mealMatrix: MealMatrixResponse | undefined) {
       rows: [] as MemberPointRow[],
       dailyTotals: {} as Record<string, number>,
       grandTotal: 0,
-      memberBreakdown: [] as MealSummaryByMember[],
-      totalsBld: { breakfast: 0, lunch: 0, dinner: 0, total: 0 },
     };
   }
 
   const dateSet = new Set<string>();
   const pointsLookup = new Map<string, Record<string, number>>();
-  const bldLookup = new Map<string, { breakfast: number; lunch: number; dinner: number }>();
 
   for (const m of mealMatrix.meals) {
     const d = m.date.slice(0, 10);
     dateSet.add(d);
     const userMap = pointsLookup.get(m.userId) ?? {};
-    const b = Number(m.breakfast);
-    const l = Number(m.lunch);
-    const dn = Number(m.dinner);
-    const pts = b + l + dn;
+    const pts = Number(m.points);
     userMap[d] = Math.round(((userMap[d] ?? 0) + pts) * 100) / 100;
     pointsLookup.set(m.userId, userMap);
-
-    const prevBld = bldLookup.get(m.userId) ?? { breakfast: 0, lunch: 0, dinner: 0 };
-    bldLookup.set(m.userId, {
-      breakfast: Math.round((prevBld.breakfast + b) * 100) / 100,
-      lunch: Math.round((prevBld.lunch + l) * 100) / 100,
-      dinner: Math.round((prevBld.dinner + dn) * 100) / 100,
-    });
   }
 
   const sortedDates = Array.from(dateSet).sort((a, b) => b.localeCompare(a));
@@ -55,7 +33,6 @@ export function buildMealData(mealMatrix: MealMatrixResponse | undefined) {
   for (const d of sortedDates) totalsByDate[d] = 0;
 
   let totalAll = 0;
-  const totalsBld = { breakfast: 0, lunch: 0, dinner: 0, total: 0 };
 
   const memberRows: MemberPointRow[] = mealMatrix.members.map((member) => {
     const pointsByDate = pointsLookup.get(member.id) ?? {};
@@ -76,30 +53,11 @@ export function buildMealData(mealMatrix: MealMatrixResponse | undefined) {
     };
   });
 
-  const memberBreakdown: MealSummaryByMember[] = mealMatrix.members.map((member) => {
-    const bld = bldLookup.get(member.id) ?? { breakfast: 0, lunch: 0, dinner: 0 };
-    const total = Math.round((bld.breakfast + bld.lunch + bld.dinner) * 100) / 100;
-    totalsBld.breakfast = Math.round((totalsBld.breakfast + bld.breakfast) * 100) / 100;
-    totalsBld.lunch = Math.round((totalsBld.lunch + bld.lunch) * 100) / 100;
-    totalsBld.dinner = Math.round((totalsBld.dinner + bld.dinner) * 100) / 100;
-    totalsBld.total = Math.round((totalsBld.total + total) * 100) / 100;
-    return {
-      userId: member.id,
-      name: member.name,
-      breakfast: bld.breakfast,
-      lunch: bld.lunch,
-      dinner: bld.dinner,
-      total,
-    };
-  });
-
   return {
     dates: sortedDates,
     rows: memberRows,
     dailyTotals: totalsByDate,
     grandTotal: totalAll,
-    memberBreakdown,
-    totalsBld,
   };
 }
 

@@ -28,9 +28,7 @@ export interface Meal {
   id: string;
   userId: string;
   date: string;
-  breakfast: number;
-  lunch: number;
-  dinner: number;
+  points: number;
   user?: { id: string; name: string; email: string };
 }
 

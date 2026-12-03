@@ -35,7 +35,7 @@ call to it.
 | `/login` | Public | Login form + Demo Manager / Demo Member buttons |
 | `/register` | Public | Name/email/password signup (no phone number) |
 | `/dashboard` | Approved | Meal-rate ledger strip, your balance, every member's balance |
-| `/dashboard/meals` | Approved | Manager logs breakfast/lunch/dinner counts; everyone reads |
+| `/dashboard/meals` | Approved | Manager logs meal points; everyone reads |
 | `/dashboard/expenses` | Approved | Manager logs bazaar/rent/utility/salary; everyone reads |
 | `/dashboard/deposits` | Approved | Manager logs member deposits; everyone reads |
 | `/dashboard/members` | Manager only | Approve/reject join requests, transfer the Manager role |

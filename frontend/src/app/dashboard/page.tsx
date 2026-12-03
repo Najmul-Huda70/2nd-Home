@@ -11,6 +11,12 @@ import CycleStatementView from "@/components/CycleStatementView";
 
 const CycleMealRateChart = dynamic(() => import("@/components/CycleMealRateChart"), {
   ssr: false,
+  loading: () => (
+    <div
+      className="mt-6 h-[324px] rounded-card border border-paper-line bg-white/50 animate-pulse print:hidden"
+      aria-hidden="true"
+    />
+  ),
 });
 import {
   AlertDialog,
