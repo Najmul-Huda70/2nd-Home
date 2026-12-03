@@ -8,6 +8,7 @@ const router = Router();
 router.use(authenticate);
 
 router.get("/cycles", asyncHandler(summaryController.getCycles));
+router.get("/trend", asyncHandler(summaryController.getCycleTrend));
 router.get("/", asyncHandler(summaryController.getMessSummary));
 router.get("/my-balance", asyncHandler(summaryController.getMyBalance));
 router.post("/close", requireRole("MANAGER"), asyncHandler(summaryController.closeCycle));

@@ -1,37 +1,47 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useMemo, useState } from "react";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { api, ApiRequestError } from "@/lib/api";
+import { useIsMobile } from "@/lib/useIsMobile";
 import { useCurrentUser } from "@/components/CurrentUserContext";
+import CycleHeaderMeta from "@/components/CycleHeaderMeta";
 import DepositMatrixTable, {
   OPENING_COL_KEY,
   type DepositCellData,
   type MemberDepositRow,
 } from "@/components/DepositMatrixTable";
+import { MobileDepositHistoryView } from "@/components/MobileMemberHistory";
 import type { DepositMatrixResponse } from "@/lib/types";
 
 export default function DepositsPage() {
   const { user } = useCurrentUser();
   const isManager = user?.role === "MANAGER";
+  const isMobile = useIsMobile();
+  const queryClient = useQueryClient();
+  const [actionError, setActionError] = useState<string | null>(null);
 
-  const [matrix, setMatrix] = useState<DepositMatrixResponse | null>(null);
-  const [error, setError] = useState<string | null>(null);
+  const { data: matrix = null, error: queryError } = useQuery({
+    queryKey: ["deposits-matrix", "current"],
+    queryFn: () => api.get<DepositMatrixResponse>("/deposits/matrix"),
+    enabled: Boolean(user),
+  });
 
-  const loadMatrix = useCallback(async () => {
-    setError(null);
-    try {
-      const data = await api.get<DepositMatrixResponse>("/deposits/matrix");
-      setMatrix(data);
-    } catch (err) {
-      setError(err instanceof ApiRequestError ? err.message : "Couldn't load deposits.");
-    }
-  }, []);
+  const error =
+    actionError ??
+    (queryError
+      ? queryError instanceof ApiRequestError
+        ? queryError.message
+        : "Couldn't load deposits."
+      : null);
 
-  useEffect(() => {
-    if (!user) return;
-    // eslint-disable-next-line react-hooks/set-state-in-effect
-    loadMatrix();
-  }, [user, loadMatrix]);
+  const invalidateDepositQueries = useCallback(async () => {
+    await Promise.all([
+      queryClient.invalidateQueries({ queryKey: ["deposits-matrix"] }),
+      queryClient.invalidateQueries({ queryKey: ["summary"] }),
+      queryClient.invalidateQueries({ queryKey: ["cycle-records"] }),
+    ]);
+  }, [queryClient]);
 
   const { columnsList, rows, columnTotals, openingTotal, grandTotal } = useMemo(() => {
     if (!matrix) {
@@ -109,12 +119,12 @@ export default function DepositsPage() {
   }, [matrix]);
 
   async function handleAddColumn(columnName: string) {
-    setError(null);
+    setActionError(null);
     try {
       await api.post("/deposits/column", { columnName });
-      await loadMatrix();
+      await invalidateDepositQueries();
     } catch (err) {
-      setError(err instanceof ApiRequestError ? err.message : "Couldn't add column.");
+      setActionError(err instanceof ApiRequestError ? err.message : "Couldn't add column.");
       throw err;
     }
   }
@@ -123,23 +133,25 @@ export default function DepositsPage() {
     renames: Array<{ from: string; to: string }>,
     updates: Array<{ userId: string; columnName: string; amount: number }>
   ) {
-    setError(null);
+    setActionError(null);
     try {
       await api.put("/deposits/matrix", { renames, updates });
-      await loadMatrix();
+      await invalidateDepositQueries();
     } catch (err) {
-      setError(err instanceof ApiRequestError ? err.message : "Couldn't save deposit changes.");
+      setActionError(
+        err instanceof ApiRequestError ? err.message : "Couldn't save deposit changes."
+      );
       throw err;
     }
   }
 
   async function handleDeleteColumn(columnName: string) {
-    setError(null);
+    setActionError(null);
     try {
       await api.delete(`/deposits/column/${encodeURIComponent(columnName)}`);
-      await loadMatrix();
+      await invalidateDepositQueries();
     } catch (err) {
-      setError(err instanceof ApiRequestError ? err.message : "Couldn't delete column.");
+      setActionError(err instanceof ApiRequestError ? err.message : "Couldn't delete column.");
     }
   }
 
@@ -150,14 +162,13 @@ export default function DepositsPage() {
           <p className="text-xs uppercase tracking-widest text-muted mb-1">Deposits</p>
           <h1 className="font-display text-3xl text-ink">Deposit ledger</h1>
           {matrix && (
-            <p className="text-xs font-mono text-muted mt-1.5">
-              Cycle #{matrix.cycle.cycleNumber}
-              {matrix.cycle.label ? ` — ${matrix.cycle.label}` : ""} ·{" "}
-              {new Date(matrix.cycle.startDate).toLocaleDateString()} –{" "}
-              {matrix.cycle.endDate
-                ? new Date(matrix.cycle.endDate).toLocaleDateString()
-                : "Present"}
-            </p>
+            <CycleHeaderMeta
+              cycleNumber={matrix.cycle.cycleNumber}
+              managerName={matrix.cycle.manager?.name}
+              startDate={matrix.cycle.startDate}
+              endDate={matrix.cycle.endDate}
+              isClosed={matrix.cycle.status === "CLOSED"}
+            />
           )}
         </div>
       </header>
@@ -173,6 +184,12 @@ export default function DepositsPage() {
 
       {!matrix || !user ? (
         <p className="text-muted text-sm">Loading deposit ledger…</p>
+      ) : isMobile && !isManager ? (
+        <MobileDepositHistoryView
+          rows={rows}
+          columnsList={columnsList}
+          currentUserId={user.id}
+        />
       ) : (
         <DepositMatrixTable
           key={matrix.cycle.id}

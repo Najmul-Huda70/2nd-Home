@@ -30,6 +30,13 @@ export async function getMyBalance(req: Request, res: Response) {
   res.json({ success: true, data: balance });
 }
 
+/** Manager & Member: cycle-wise meal rate trend for Overview chart */
+export async function getCycleTrend(req: Request, res: Response) {
+  await cycleService.getOrCreateActiveCycle(req.user!.messId);
+  const trend = await calc.getCycleTrend(req.user!.messId);
+  res.json({ success: true, data: trend });
+}
+
 /** Manager only: close current OPEN cycle and immediately start the next cycle */
 export async function closeCycle(req: Request, res: Response) {
   const { label } = req.body ?? {};

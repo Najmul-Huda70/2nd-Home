@@ -1,3 +1,4 @@
+import type { AccountStatus, Role } from "@2nd-home/shared";
 import jwt, { SignOptions } from "jsonwebtoken";
 
 const JWT_SECRET: string = process.env.JWT_SECRET || "";
@@ -13,8 +14,8 @@ if (!JWT_SECRET) {
 export interface JwtPayload {
   userId: string;
   messId: string;
-  role: "MANAGER" | "MEMBER";
-  status: "PENDING" | "APPROVED" | "REJECTED";
+  role: Role;
+  status: AccountStatus;
 }
 
 export function signToken(payload: JwtPayload): string {

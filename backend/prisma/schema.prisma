@@ -18,6 +18,7 @@ enum AccountStatus {
   PENDING
   APPROVED
   REJECTED
+  REMOVED
 }
 
 enum ExpenseType {
@@ -207,4 +208,16 @@ model PaymentRequest {
 
   @@index([messId, status])
   @@map("payment_requests")
+}
+
+model EmailOtp {
+  id        String   @id @default(cuid())
+  email     String
+  code      String
+  expiresAt DateTime
+  verified  Boolean  @default(false)
+  createdAt DateTime @default(now())
+
+  @@index([email])
+  @@map("email_otps")
 }

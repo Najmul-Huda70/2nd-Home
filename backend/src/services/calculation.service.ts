@@ -1,3 +1,4 @@
+import type { CycleTrendPoint, MemberBalance, MessSummary } from "@2nd-home/shared";
 import prisma from "../lib/prisma.js";
 import { ApiError } from "../utils/apiError.js";
 import { getOrCreateActiveCycle, resolveCycle } from "./cycle.service.js";
@@ -28,7 +29,7 @@ interface MemberRow {
   name: string;
 }
 
-export async function getMessSummary(messId: string, cycleId?: string) {
+export async function getMessSummary(messId: string, cycleId?: string): Promise<MessSummary> {
   const cycle = await resolveCycle(messId, cycleId);
 
   const [meals, expenses, deposits, members, prevCycle] = await Promise.all([
@@ -119,7 +120,11 @@ export async function getMessSummary(messId: string, cycleId?: string) {
   };
 }
 
-export async function getUserBalance(messId: string, userId: string, cycleId?: string) {
+export async function getUserBalance(
+  messId: string,
+  userId: string,
+  cycleId?: string
+): Promise<MemberBalance | null> {
   const summary = await getMessSummary(messId, cycleId);
   const record = summary.perMember.find((p: { userId: string }) => p.userId === userId);
   return record ?? null;
@@ -170,6 +175,59 @@ export async function closeCurrentCycleAndStartNext(
   ]);
 
   return { closedCycle, nextCycle };
+}
+
+export async function getCycleTrend(messId: string): Promise<CycleTrendPoint[]> {
+  const [cycles, meals, expenses] = await Promise.all([
+    prisma.messCycle.findMany({
+      where: { messId },
+      orderBy: { cycleNumber: "asc" },
+    }),
+    prisma.meal.findMany({
+      where: { messId },
+      select: { cycleId: true, breakfast: true, lunch: true, dinner: true },
+    }),
+    prisma.expense.findMany({
+      where: { messId },
+      select: { cycleId: true, type: true, amount: true },
+    }),
+  ]);
+
+  const mealsByCycle = new Map<string, number>();
+  for (const m of meals) {
+    const pts = m.breakfast + m.lunch + m.dinner;
+    mealsByCycle.set(m.cycleId, (mealsByCycle.get(m.cycleId) ?? 0) + pts);
+  }
+
+  const bazaarByCycle = new Map<string, number>();
+  const totalCostByCycle = new Map<string, number>();
+  for (const e of expenses) {
+    totalCostByCycle.set(e.cycleId, (totalCostByCycle.get(e.cycleId) ?? 0) + e.amount);
+    if (e.type === "BAZAAR") {
+      bazaarByCycle.set(e.cycleId, (bazaarByCycle.get(e.cycleId) ?? 0) + e.amount);
+    }
+  }
+
+  const nowMs = Date.now();
+  return cycles.map((c) => {
+    const totalMeals = round2(mealsByCycle.get(c.id) ?? 0);
+    const bazaar = bazaarByCycle.get(c.id) ?? 0;
+    const totalCost = round2(totalCostByCycle.get(c.id) ?? 0);
+    const mealRate = totalMeals > 0 ? round2(bazaar / totalMeals) : 0;
+    const endMs = c.endDate ? c.endDate.getTime() : nowMs;
+    const totalDays = Math.max(1, Math.ceil((endMs - c.startDate.getTime()) / 86_400_000));
+
+    return {
+      cycleId: c.id,
+      cycleNumber: c.cycleNumber,
+      label: c.label,
+      status: c.status,
+      totalDays,
+      mealRate,
+      totalCost,
+      totalMeals,
+    };
+  });
 }
 
 function sumByType(

@@ -10,6 +10,14 @@ import {
 import { Check, ChevronLeft, ChevronRight, Pencil, Plus, Trash2, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card, CardHeader, CardTitle } from "@/components/ui/card";
+import { DatePicker } from "@/components/ui/date-picker";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
 import { ActionTooltip } from "@/components/ui/tooltip";
 import {
   AlertDialog,
@@ -21,6 +29,7 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
+import { useIsMobile } from "@/lib/useIsMobile";
 import type { Role } from "@/lib/types";
 
 export interface MemberPointRow {
@@ -47,7 +56,8 @@ interface MealMatrixTableProps {
   onDeleteDate: (date: string) => Promise<void>;
 }
 
-const DATES_PER_PAGE = 5;
+const DESKTOP_DATES_PER_PAGE = 5;
+const MOBILE_DATES_PER_PAGE = 2;
 const columnHelper = createColumnHelper<MemberPointRow>();
 
 function todayIsoDate() {
@@ -76,6 +86,7 @@ export default function MealMatrixTable({
   onDeleteDate,
 }: MealMatrixTableProps) {
   const [datePage, setDatePage] = useState(0);
+  const [mobileSelectedDate, setMobileSelectedDate] = useState("");
   const [editMode, setEditMode] = useState(false);
   // Keyed by `${date}::${userId}` -> string value
   const [drafts, setDrafts] = useState<Record<string, string>>({});
@@ -85,13 +96,20 @@ export default function MealMatrixTable({
   const [newDate, setNewDate] = useState(todayIsoDate);
   const [addingDate, setAddingDate] = useState(false);
 
-  const totalDatePages = Math.max(1, Math.ceil(dates.length / DATES_PER_PAGE));
+  const isMobile = useIsMobile();
+  const datesPerPage = isMobile ? MOBILE_DATES_PER_PAGE : DESKTOP_DATES_PER_PAGE;
+  const activeMobileDate =
+    mobileSelectedDate && dates.includes(mobileSelectedDate)
+      ? mobileSelectedDate
+      : (dates[0] ?? "");
+
+  const totalDatePages = Math.max(1, Math.ceil(dates.length / datesPerPage));
   const safeDatePage = Math.min(datePage, totalDatePages - 1);
 
   const visibleDates = useMemo(() => {
-    const start = safeDatePage * DATES_PER_PAGE;
-    return dates.slice(start, start + DATES_PER_PAGE);
-  }, [dates, safeDatePage]);
+    const start = safeDatePage * datesPerPage;
+    return dates.slice(start, start + datesPerPage);
+  }, [dates, safeDatePage, datesPerPage]);
 
   function enterEditMode() {
     const initial: Record<string, string> = {};
@@ -227,8 +245,8 @@ export default function MealMatrixTable({
     getCoreRowModel: getCoreRowModel(),
   });
 
-  const startIdx = safeDatePage * DATES_PER_PAGE + 1;
-  const endIdx = Math.min((safeDatePage + 1) * DATES_PER_PAGE, dates.length);
+  const startIdx = safeDatePage * datesPerPage + 1;
+  const endIdx = Math.min((safeDatePage + 1) * datesPerPage, dates.length);
   const canToggleEdit = isManager && isCycleOpen && dates.length > 0;
 
   return (
@@ -238,7 +256,7 @@ export default function MealMatrixTable({
           <CardTitle>Cycle #{cycleNumber} · Daily Meal Points</CardTitle>
 
           <div className="flex flex-wrap items-center gap-2">
-            {dates.length > DATES_PER_PAGE && (
+            {!isMobile && dates.length > datesPerPage && (
               <div className="flex items-center gap-1.5 mr-2">
                 <span className="text-xs font-mono text-muted">
                   Dates {startIdx}–{endIdx} of {dates.length}
@@ -334,10 +352,122 @@ export default function MealMatrixTable({
         </CardHeader>
 
         {dates.length === 0 ? (
-          <p className="pl-8 pr-6 pb-6 text-sm text-muted">
+          <p className="pl-6 sm:pl-8 pr-4 sm:pr-6 pb-6 text-sm text-muted">
             No dates added to this cycle yet.{" "}
             {isManager && isCycleOpen && "Use + Add date above to start recording."}
           </p>
+        ) : isMobile ? (
+          <div>
+            <div className="pl-6 pr-4 pb-3 flex items-center gap-2">
+              <Select value={activeMobileDate} onValueChange={setMobileSelectedDate}>
+                <SelectTrigger aria-label="Select meal date" className="w-full h-10 bg-white/70 font-mono text-sm">
+                  <SelectValue placeholder="Select date" />
+                </SelectTrigger>
+                <SelectContent>
+                  {dates.map((iso) => (
+                    <SelectItem key={iso} value={iso} className="font-mono">
+                      {new Date(`${iso}T00:00:00Z`).toLocaleDateString(undefined, {
+                        day: "2-digit",
+                        month: "short",
+                        year: "numeric",
+                        timeZone: "UTC",
+                      })}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+
+              {isManager && isCycleOpen && editMode && activeMobileDate && (
+                <ActionTooltip label={`Delete ${formatDate(activeMobileDate)}`}>
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="icon"
+                    aria-label={`Delete ${formatDate(activeMobileDate)}`}
+                    onClick={() => setDeleteTarget(activeMobileDate)}
+                    className="shrink-0 text-brick border-brick/40 hover:bg-brick-soft/30"
+                  >
+                    <Trash2 className="h-4 w-4" />
+                  </Button>
+                </ActionTooltip>
+              )}
+            </div>
+
+            <div className="pl-2">
+              <table className="w-full text-sm">
+                <thead>
+                  <tr className="border-b border-paper-line text-muted">
+                    <th
+                      scope="col"
+                      className="pl-5 pr-3 py-2.5 text-left font-medium text-xs uppercase tracking-wider"
+                    >
+                      Member
+                    </th>
+                    <th
+                      scope="col"
+                      className="pl-3 pr-5 py-2.5 text-right font-medium text-xs uppercase tracking-wider font-mono"
+                    >
+                      {formatDate(activeMobileDate)}
+                    </th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {rows.map((row) => {
+                    const key = `${activeMobileDate}::${row.userId}`;
+                    const pts = row.pointsByDate[activeMobileDate] ?? 0;
+                    return (
+                      <tr key={row.userId} className="border-b border-paper-line last:border-0">
+                        <td className="pl-5 pr-3 py-3 text-left">
+                          <div className="font-medium text-ink">
+                            {row.name}
+                            {row.userId === currentUserId && (
+                              <span className="ml-1.5 text-xs text-muted font-normal">(you)</span>
+                            )}
+                          </div>
+                          <span className="block font-mono text-[11px] font-medium text-teal-deep tabular-nums mt-0.5">
+                            Total: {Math.round(row.total * 100) / 100}
+                          </span>
+                        </td>
+                        <td className="pl-3 pr-5 py-3 text-right">
+                          {editMode && isManager && isCycleOpen ? (
+                            <input
+                              type="number"
+                              min="0"
+                              step="0.5"
+                              aria-label={`${row.name} meal points on ${activeMobileDate}`}
+                              value={drafts[key] ?? String(pts)}
+                              onChange={(e) =>
+                                setDrafts((prev) => ({ ...prev, [key]: e.target.value }))
+                              }
+                              className="w-20 rounded border border-teal bg-white px-2 py-1 text-right font-mono text-sm text-ink focus:outline-hidden"
+                            />
+                          ) : (
+                            <span
+                              className={`font-mono tabular-nums ${
+                                pts > 0 ? "text-ink" : "text-muted"
+                              }`}
+                            >
+                              {pts}
+                            </span>
+                          )}
+                        </td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+                <tfoot>
+                  <tr className="bg-paper-warm/50 font-medium border-t border-paper-line">
+                    <td className="bg-paper-warm pl-5 pr-3 py-3 text-xs uppercase tracking-wider text-ink">
+                      Daily Total
+                    </td>
+                    <td className="bg-paper-warm pl-3 pr-5 py-3 text-right font-mono font-semibold text-teal-deep tabular-nums">
+                      {Math.round((dailyTotals[activeMobileDate] ?? 0) * 100) / 100}
+                    </td>
+                  </tr>
+                </tfoot>
+              </table>
+            </div>
+          </div>
         ) : (
           <div className="overflow-x-auto pl-2">
             <table className="w-full text-sm">
@@ -351,11 +481,11 @@ export default function MealMatrixTable({
                         <th
                           key={header.id}
                           scope="col"
-                          className={`py-2.5 font-medium text-xs uppercase tracking-wider ${
+                          className={`py-2.5 font-medium text-xs uppercase tracking-wider whitespace-nowrap ${
                             isFirst
-                              ? "sticky left-0 z-10 bg-paper pl-6 pr-3 text-left"
+                              ? "sm:sticky sm:left-0 sm:z-10 bg-paper pl-5 pr-3 sm:pl-6 text-left"
                               : isLast
-                                ? "sticky right-0 z-10 bg-paper pl-3 pr-6 text-right"
+                                ? "sm:sticky sm:right-0 sm:z-10 bg-paper pl-3 pr-5 sm:pr-6 text-right"
                                 : "px-3 text-right"
                           }`}
                         >
@@ -375,11 +505,11 @@ export default function MealMatrixTable({
                       return (
                         <td
                           key={cell.id}
-                          className={`py-3 ${
+                          className={`py-3 whitespace-nowrap ${
                             isFirst
-                              ? "sticky left-0 z-10 bg-paper pl-6 pr-3 text-left"
+                              ? "sm:sticky sm:left-0 sm:z-10 bg-paper pl-5 pr-3 sm:pl-6 text-left"
                               : isLast
-                                ? "sticky right-0 z-10 bg-paper pl-3 pr-6 text-right"
+                                ? "sm:sticky sm:right-0 sm:z-10 bg-paper pl-3 pr-5 sm:pr-6 text-right"
                                 : "px-3 text-right"
                           }`}
                         >
@@ -392,18 +522,18 @@ export default function MealMatrixTable({
               </tbody>
               <tfoot>
                 <tr className="bg-paper-warm/50 font-medium border-t border-paper-line">
-                  <td className="sticky left-0 z-10 bg-paper-warm/90 pl-6 pr-3 py-3 text-xs uppercase tracking-wider text-ink">
+                  <td className="sm:sticky sm:left-0 sm:z-10 bg-paper-warm pl-5 pr-3 sm:pl-6 py-3 text-xs uppercase tracking-wider text-ink whitespace-nowrap">
                     Daily Total
                   </td>
                   {visibleDates.map((iso) => (
                     <td
                       key={`total_${iso}`}
-                      className="px-3 py-3 text-right font-mono font-semibold text-ink"
+                      className="px-3 py-3 text-right font-mono font-semibold text-ink whitespace-nowrap"
                     >
                       {Math.round((dailyTotals[iso] ?? 0) * 100) / 100}
                     </td>
                   ))}
-                  <td className="sticky right-0 z-10 bg-paper-warm/90 pl-3 pr-6 py-3 text-right font-mono font-semibold text-teal-deep">
+                  <td className="sm:sticky sm:right-0 sm:z-10 bg-paper-warm pl-3 pr-5 sm:pr-6 py-3 text-right font-mono font-semibold text-teal-deep whitespace-nowrap">
                     {Math.round(grandTotal * 100) / 100}
                   </td>
                 </tr>
@@ -466,19 +596,14 @@ export default function MealMatrixTable({
               </AlertDialogDescription>
             </AlertDialogHeader>
             <div className="mt-4">
-              <label
-                htmlFor="add-meal-date-input"
-                className="block text-xs uppercase tracking-widest text-muted mb-1.5"
-              >
+              <label className="block text-xs uppercase tracking-widest text-muted mb-1.5">
                 Date
               </label>
-              <input
-                id="add-meal-date-input"
-                type="date"
-                required
+              <DatePicker
                 value={newDate}
-                onChange={(e) => setNewDate(e.target.value)}
-                className="w-full h-10 rounded-card border border-paper-line bg-white/70 px-3 text-sm font-mono text-ink focus:border-teal outline-hidden"
+                onChange={setNewDate}
+                ariaLabel="Meal date"
+                className="h-10"
               />
             </div>
             <AlertDialogFooter>

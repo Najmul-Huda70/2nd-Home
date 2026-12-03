@@ -14,5 +14,6 @@ router.get("/", asyncHandler(userController.getMembers));
 router.get("/pending", requireRole("MANAGER"), asyncHandler(userController.getPendingRequests));
 router.patch("/pending/:id", requireRole("MANAGER"), asyncHandler(userController.decideRequest));
 router.post("/handover", requireRole("MANAGER"), asyncHandler(userController.handoverRole));
+router.delete("/:id", requireRole("MANAGER"), asyncHandler(userController.removeMember));
 
 export default router;

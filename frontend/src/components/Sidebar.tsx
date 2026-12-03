@@ -23,7 +23,7 @@ export default function Sidebar() {
   return (
     <>
       {/* Mobile top bar */}
-      <div className="md:hidden fixed top-0 inset-x-0 z-30 bg-ink text-paper px-4 py-3 flex items-center justify-between border-b border-white/10 print:hidden">
+      <div className="md:hidden shrink-0 z-30 bg-ink text-paper px-4 py-3 flex items-center justify-between border-b border-white/10 print:hidden">
         <div>
           <span className="font-display text-lg">2nd Home</span>
           <span className="ml-2 text-xs text-paper/60 truncate">

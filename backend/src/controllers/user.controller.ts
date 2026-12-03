@@ -43,3 +43,15 @@ export async function handoverRole(req: Request, res: Response) {
     data: promoted,
   });
 }
+
+export async function removeMember(req: Request, res: Response) {
+  const { id } = req.params;
+  if (typeof id !== "string") throw new ApiError(400, "Invalid member id");
+
+  const removed = await userService.removeMember(req.user!.messId, req.user!.userId, id);
+  res.json({
+    success: true,
+    message: `${removed.name} has been removed from the mess.`,
+    data: removed,
+  });
+}

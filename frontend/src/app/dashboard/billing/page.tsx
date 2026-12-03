@@ -112,7 +112,7 @@ export default function BillingPage() {
                 tone={data.plan === "PRO" ? "positive" : "default"}
                 hint={
                   data.plan === "PRO" && data.proExpiresAt
-                    ? `Expires ${data.proExpiresAt.slice(0, 10)}`
+                    ? `Expires ${String(data.proExpiresAt).slice(0, 10)}`
                     : "Free tier"
                 }
               />
@@ -268,7 +268,7 @@ export default function BillingPage() {
                     {data.paymentRequests.map((p) => (
                       <tr key={p.id} className="border-b border-paper-line last:border-0">
                         <td className="pl-6 pr-3 py-3 font-mono text-xs">
-                          {p.createdAt.slice(0, 10)}
+                          {String(p.createdAt).slice(0, 10)}
                         </td>
                         <td className="px-3 py-3">{p.method}</td>
                         <td className="px-3 py-3 font-mono text-xs text-teal-deep font-semibold">

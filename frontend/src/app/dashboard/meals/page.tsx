@@ -1,37 +1,47 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useMemo, useState } from "react";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { api, ApiRequestError } from "@/lib/api";
+import { useIsMobile } from "@/lib/useIsMobile";
 import { useCurrentUser } from "@/components/CurrentUserContext";
+import CycleHeaderMeta from "@/components/CycleHeaderMeta";
 import MealMatrixTable, { type MemberPointRow } from "@/components/MealMatrixTable";
+import { MobileMealHistoryView } from "@/components/MobileMemberHistory";
 import type { MealMatrixResponse } from "@/lib/types";
 
 export default function MealsPage() {
   const { user } = useCurrentUser();
   const isManager = user?.role === "MANAGER";
+  const isMobile = useIsMobile();
+  const queryClient = useQueryClient();
+  const [actionError, setActionError] = useState<string | null>(null);
 
-  const [matrix, setMatrix] = useState<MealMatrixResponse | null>(null);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState<string | null>(null);
+  const {
+    data: matrix = null,
+    isFetching: loading,
+    error: queryError,
+  } = useQuery({
+    queryKey: ["meals-matrix", "current"],
+    queryFn: () => api.get<MealMatrixResponse>("/meals/matrix"),
+    enabled: Boolean(user),
+  });
 
-  const loadMatrix = useCallback(async () => {
-    setLoading(true);
-    setError(null);
-    try {
-      const data = await api.get<MealMatrixResponse>("/meals/matrix");
-      setMatrix(data);
-    } catch (err) {
-      setError(err instanceof ApiRequestError ? err.message : "Couldn't load meals.");
-    } finally {
-      setLoading(false);
-    }
-  }, []);
+  const error =
+    actionError ??
+    (queryError
+      ? queryError instanceof ApiRequestError
+        ? queryError.message
+        : "Couldn't load meals."
+      : null);
 
-  useEffect(() => {
-    if (!user) return;
-    // eslint-disable-next-line react-hooks/set-state-in-effect
-    loadMatrix();
-  }, [user, loadMatrix]);
+  const invalidateMealQueries = useCallback(async () => {
+    await Promise.all([
+      queryClient.invalidateQueries({ queryKey: ["meals-matrix"] }),
+      queryClient.invalidateQueries({ queryKey: ["summary"] }),
+      queryClient.invalidateQueries({ queryKey: ["cycle-records"] }),
+    ]);
+  }, [queryClient]);
 
   const { dates, rows, dailyTotals, grandTotal } = useMemo(() => {
     if (!matrix) {
@@ -88,12 +98,12 @@ export default function MealsPage() {
   }, [matrix]);
 
   async function handleAddDate(date: string) {
-    setError(null);
+    setActionError(null);
     try {
       await api.post("/meals/date", { date });
-      await loadMatrix();
+      await invalidateMealQueries();
     } catch (err) {
-      setError(err instanceof ApiRequestError ? err.message : "Couldn't add date.");
+      setActionError(err instanceof ApiRequestError ? err.message : "Couldn't add date.");
       throw err;
     }
   }
@@ -101,25 +111,25 @@ export default function MealsPage() {
   async function handleSaveEdits(
     updatesByDate: Array<{ date: string; entries: Array<{ userId: string; points: number }> }>
   ) {
-    setError(null);
+    setActionError(null);
     try {
       await Promise.all(
         updatesByDate.map((u) => api.put("/meals/date", { date: u.date, entries: u.entries }))
       );
-      await loadMatrix();
+      await invalidateMealQueries();
     } catch (err) {
-      setError(err instanceof ApiRequestError ? err.message : "Couldn't save changes.");
+      setActionError(err instanceof ApiRequestError ? err.message : "Couldn't save changes.");
       throw err;
     }
   }
 
   async function handleDeleteDate(date: string) {
-    setError(null);
+    setActionError(null);
     try {
       await api.delete(`/meals/date/${date}`);
-      await loadMatrix();
+      await invalidateMealQueries();
     } catch (err) {
-      setError(err instanceof ApiRequestError ? err.message : "Couldn't delete date.");
+      setActionError(err instanceof ApiRequestError ? err.message : "Couldn't delete date.");
     }
   }
 
@@ -130,14 +140,13 @@ export default function MealsPage() {
           <p className="text-xs uppercase tracking-widest text-muted mb-1">Meals</p>
           <h1 className="font-display text-3xl text-ink">Meal point ledger</h1>
           {matrix && (
-            <p className="text-xs font-mono text-muted mt-1.5">
-              Cycle #{matrix.cycle.cycleNumber}
-              {matrix.cycle.label ? ` — ${matrix.cycle.label}` : ""} ·{" "}
-              {new Date(matrix.cycle.startDate).toLocaleDateString()} –{" "}
-              {matrix.cycle.endDate
-                ? new Date(matrix.cycle.endDate).toLocaleDateString()
-                : "Present"}
-            </p>
+            <CycleHeaderMeta
+              cycleNumber={matrix.cycle.cycleNumber}
+              managerName={matrix.cycle.manager?.name}
+              startDate={matrix.cycle.startDate}
+              endDate={matrix.cycle.endDate}
+              isClosed={matrix.cycle.status === "CLOSED"}
+            />
           )}
         </div>
       </header>
@@ -153,6 +162,8 @@ export default function MealsPage() {
 
       {!matrix || !user ? (
         <p className="text-muted text-sm">Loading meal point ledger…</p>
+      ) : isMobile && !isManager ? (
+        <MobileMealHistoryView rows={rows} dates={dates} currentUserId={user.id} />
       ) : (
         <div className={loading ? "opacity-80 transition-opacity" : undefined}>
           <MealMatrixTable

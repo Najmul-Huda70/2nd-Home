@@ -1,13 +1,24 @@
 import { Request, Response } from "express";
 import * as authService from "../services/auth.service.js";
+import * as emailService from "../services/email.service.js";
 import * as userService from "../services/user.service.js";
 import { ApiError } from "../utils/apiError.js";
 
-export async function register(req: Request, res: Response) {
-  const { name, email, password, mode, messName, inviteCode } = req.body ?? {};
+export async function sendOtp(req: Request, res: Response) {
+  const { email } = req.body ?? {};
+  const result = await emailService.requestEmailOtp(email);
+  res.json({
+    success: true,
+    message: "Verification code sent to your email.",
+    data: { expiresInMinutes: result.expiresInMinutes },
+  });
+}
 
-  if (!name || !email || !password) {
-    throw new ApiError(400, "name, email, and password are required");
+export async function register(req: Request, res: Response) {
+  const { name, email, password, otp, mode, messName, inviteCode } = req.body ?? {};
+
+  if (!name || !email || !password || !otp) {
+    throw new ApiError(400, "name, email, password, and otp are required");
   }
   if (String(password).length < 6) {
     throw new ApiError(400, "Password must be at least 6 characters");
@@ -24,6 +35,7 @@ export async function register(req: Request, res: Response) {
     name,
     email,
     password,
+    otp,
     mode: resolvedMode,
     messName,
     inviteCode,

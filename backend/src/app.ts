@@ -1,5 +1,6 @@
 import cors from "cors";
 import express, { Application } from "express";
+import { checkDatabaseHealth } from "./lib/prisma.js";
 import { errorHandler, notFoundHandler } from "./middleware/errorHandler.js";
 import apiRoutes from "./routes/index.js";
 
@@ -21,8 +22,14 @@ app.use(
 app.use(express.json());
 app.use(express.urlencoded({ extended: true }));
 
-app.get("/health", (_req, res) => {
-  res.json({ success: true, service: "2nd-home-backend", status: "ok" });
+app.get("/health", async (_req, res) => {
+  const dbOk = await checkDatabaseHealth();
+  res.status(dbOk ? 200 : 503).json({
+    success: dbOk,
+    service: "2nd-home-backend",
+    status: dbOk ? "ok" : "degraded",
+    db: dbOk ? "connected" : "disconnected",
+  });
 });
 
 app.use("/api", apiRoutes);

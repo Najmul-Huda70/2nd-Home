@@ -4,11 +4,13 @@ import { ApiError } from "../utils/apiError.js";
 import { signToken } from "../utils/jwt.js";
 import { comparePassword, hashPassword } from "../utils/password.js";
 import { generateUniquePaymentRef } from "./billing.service.js";
+import { verifyEmailOtp } from "./email.service.js";
 
 export interface RegisterInput {
   name: string;
   email: string;
   password: string;
+  otp: string;
   mode: "CREATE_MESS" | "JOIN_MESS";
   messName?: string;
   inviteCode?: string;
@@ -26,13 +28,8 @@ async function generateUniqueInviteCode(): Promise<string> {
 }
 
 export async function registerUser(input: RegisterInput) {
-  const { name, email, password, mode, messName, inviteCode } = input;
-
-  const existing = await prisma.user.findUnique({ where: { email } });
-  if (existing) {
-    throw new ApiError(409, "An account with this email already exists");
-  }
-
+  const { name, email, password, otp, mode, messName, inviteCode } = input;
+  const normalizedEmail = email.trim().toLowerCase();
   const hashed = await hashPassword(password);
 
   if (mode === "CREATE_MESS") {
@@ -45,7 +42,15 @@ export async function registerUser(input: RegisterInput) {
       generateUniqueInviteCode(),
       generateUniquePaymentRef(),
     ]);
+
     const { user, mess } = await prisma.$transaction(async (tx) => {
+      const existing = await tx.user.findUnique({ where: { email: normalizedEmail } });
+      if (existing) {
+        throw new ApiError(409, "An account with this email already exists");
+      }
+
+      await verifyEmailOtp(normalizedEmail, otp, tx);
+
       const createdMess = await tx.mess.create({
         data: { name: cleanMessName, inviteCode: code, paymentRef },
         select: MESS_SELECT,
@@ -54,7 +59,7 @@ export async function registerUser(input: RegisterInput) {
       const createdUser = await tx.user.create({
         data: {
           name,
-          email,
+          email: normalizedEmail,
           password: hashed,
           role: "MANAGER",
           status: "APPROVED",
@@ -93,23 +98,47 @@ export async function registerUser(input: RegisterInput) {
     throw new ApiError(400, "Invite code is required to join an existing mess");
   }
 
-  const mess = await prisma.mess.findUnique({
-    where: { inviteCode: cleanCode },
-    select: MESS_SELECT,
-  });
-  if (!mess) {
-    throw new ApiError(404, "No mess found with that invite code");
-  }
+  const { user, mess } = await prisma.$transaction(async (tx) => {
+    const existing = await tx.user.findUnique({ where: { email: normalizedEmail } });
+    const canReactivate =
+      existing && (existing.status === "REMOVED" || existing.status === "REJECTED");
+    if (existing && !canReactivate) {
+      throw new ApiError(409, "An account with this email already exists");
+    }
 
-  const user = await prisma.user.create({
-    data: {
-      name,
-      email,
-      password: hashed,
-      role: "MEMBER",
-      status: "PENDING",
-      messId: mess.id,
-    },
+    const foundMess = await tx.mess.findUnique({
+      where: { inviteCode: cleanCode },
+      select: MESS_SELECT,
+    });
+    if (!foundMess) {
+      throw new ApiError(404, "No mess found with that invite code");
+    }
+
+    await verifyEmailOtp(normalizedEmail, otp, tx);
+
+    const savedUser = canReactivate
+      ? await tx.user.update({
+          where: { id: existing.id },
+          data: {
+            name,
+            password: hashed,
+            role: "MEMBER",
+            status: "PENDING",
+            messId: foundMess.id,
+          },
+        })
+      : await tx.user.create({
+          data: {
+            name,
+            email: normalizedEmail,
+            password: hashed,
+            role: "MEMBER",
+            status: "PENDING",
+            messId: foundMess.id,
+          },
+        });
+
+    return { user: savedUser, mess: foundMess };
   });
 
   return {
@@ -139,6 +168,9 @@ export async function loginUser(email: string, password: string) {
   if (user.status === "REJECTED") {
     throw new ApiError(403, "Your join request was rejected. Contact the Manager.");
   }
+  if (user.status === "REMOVED") {
+    throw new ApiError(403, "Your account has been removed from this mess. Contact the Manager.");
+  }
 
   const token = signToken({
     userId: user.id,
@@ -160,6 +192,9 @@ export async function loginDemoUser(role: "MANAGER" | "MEMBER") {
   });
   if (!user) {
     throw new ApiError(500, "Demo account not seeded. Run `npm run prisma:seed`.");
+  }
+  if (user.status !== "APPROVED") {
+    throw new ApiError(403, "This demo account has been removed or is not approved.");
   }
   const token = signToken({
     userId: user.id,

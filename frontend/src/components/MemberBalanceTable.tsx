@@ -17,11 +17,53 @@ function MemberBalanceTable({ cycleNumber, members }: MemberBalanceTableProps) {
   return (
     <section aria-labelledby="member-balances-heading">
       <Card className="overflow-hidden">
-        <CardHeader>
+        <CardHeader className="px-5 sm:px-6">
           <CardTitle id="member-balances-heading">Every member&apos;s balance</CardTitle>
         </CardHeader>
+
+        {/* Mobile card list (no horizontal scroll on narrow screens) */}
+        <div className="sm:hidden divide-y divide-paper-line px-4 pb-2">
+          {members.map((m) => (
+            <div key={m.userId} className="py-3.5 space-y-2">
+              <div className="flex items-center justify-between gap-3">
+                <span className="font-body font-medium text-ink truncate">{m.name}</span>
+                <span
+                  className={`font-mono text-sm font-semibold tabular-nums whitespace-nowrap ${
+                    m.balance >= 0 ? "text-teal-deep" : "text-brick"
+                  }`}
+                >
+                  {money(m.balance)}
+                </span>
+              </div>
+              <div className="grid grid-cols-3 gap-2 text-xs">
+                <div>
+                  <span className="block text-[10px] uppercase tracking-wider text-muted">
+                    Meals
+                  </span>
+                  <span className="font-mono text-ink tabular-nums">{m.meals}</span>
+                </div>
+                <div>
+                  <span className="block text-[10px] uppercase tracking-wider text-muted">
+                    Cost
+                  </span>
+                  <span className="font-mono text-ink tabular-nums">{money(m.totalCost)}</span>
+                </div>
+                <div className="text-right">
+                  <span className="block text-[10px] uppercase tracking-wider text-muted">
+                    Deposit
+                  </span>
+                  <span className="font-mono text-ink tabular-nums">
+                    {money(m.openingBalance + m.deposit)}
+                  </span>
+                </div>
+              </div>
+            </div>
+          ))}
+        </div>
+
+        {/* Tablet & Desktop ledger table */}
         <div
-          className="overflow-x-auto pl-2 focus:outline-hidden"
+          className="hidden sm:block overflow-x-auto pl-2 focus:outline-hidden"
           tabIndex={0}
           role="region"
           aria-label="Member balances table"
@@ -49,7 +91,7 @@ function MemberBalanceTable({ cycleNumber, members }: MemberBalanceTableProps) {
                 </th>
               </tr>
             </thead>
-            <tbody className="font-mono">
+            <tbody className="font-mono tabular-nums">
               {members.map((m) => (
                 <tr key={m.userId} className="border-b border-paper-line last:border-0">
                   <td className="pl-6 pr-3 py-3 font-body">{m.name}</td>

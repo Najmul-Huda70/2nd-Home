@@ -1,6 +1,7 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useState } from "react";
+import { useQuery } from "@tanstack/react-query";
 import { Printer } from "lucide-react";
 import { api } from "@/lib/api";
 import { useCurrentUser } from "@/components/CurrentUserContext";
@@ -13,51 +14,26 @@ import type { MessCycle, MessSummary } from "@/lib/types";
 
 export default function PastCyclesPage() {
   const { user } = useCurrentUser();
-  const [cycles, setCycles] = useState<MessCycle[]>([]);
-  const [cyclesLoaded, setCyclesLoaded] = useState(false);
-  const [cycleId, setCycleId] = useState("");
-  const [summary, setSummary] = useState<MessSummary | null>(null);
-  const [loading, setLoading] = useState(false);
+  const [selectedCycleId, setSelectedCycleId] = useState("");
 
-  useEffect(() => {
-    let cancelled = false;
-    api
-      .get<MessCycle[]>("/summary/cycles")
-      .then((list) => {
-        if (cancelled) return;
-        const closed = list.filter((c) => c.status === "CLOSED");
-        setCycles(closed);
-        if (closed.length > 0) {
-          setCycleId(closed[0].id);
-        }
-      })
-      .finally(() => {
-        if (!cancelled) setCyclesLoaded(true);
-      });
+  const { data: cycles = [], isFetched: cyclesLoaded } = useQuery({
+    queryKey: ["cycles", "closed"],
+    queryFn: async () => {
+      const list = await api.get<MessCycle[]>("/summary/cycles");
+      return list.filter((c) => c.status === "CLOSED");
+    },
+  });
 
-    return () => {
-      cancelled = true;
-    };
-  }, []);
+  const cycleId =
+    selectedCycleId && cycles.some((c) => c.id === selectedCycleId)
+      ? selectedCycleId
+      : (cycles[0]?.id ?? "");
 
-  useEffect(() => {
-    if (!cycleId) return;
-    let cancelled = false;
-    // eslint-disable-next-line react-hooks/set-state-in-effect
-    setLoading(true);
-    api
-      .get<MessSummary>(`/summary?cycleId=${cycleId}`)
-      .then((data) => {
-        if (!cancelled) setSummary(data);
-      })
-      .finally(() => {
-        if (!cancelled) setLoading(false);
-      });
-
-    return () => {
-      cancelled = true;
-    };
-  }, [cycleId]);
+  const { data: summary, isFetching } = useQuery({
+    queryKey: ["summary", cycleId],
+    queryFn: () => api.get<MessSummary>(`/summary?cycleId=${cycleId}`),
+    enabled: Boolean(cycleId),
+  });
 
   return (
     <div>
@@ -100,7 +76,7 @@ export default function PastCyclesPage() {
               <CycleSelect
                 cycles={cycles}
                 value={cycleId}
-                onChange={setCycleId}
+                onChange={setSelectedCycleId}
                 className="w-full h-11 px-4 text-sm bg-turmeric-soft/40 border-turmeric-deep/30"
               />
             ) : (
@@ -115,7 +91,8 @@ export default function PastCyclesPage() {
               summary={summary}
               messName={user?.mess?.name}
               currentUserId={user?.id}
-              loading={loading}
+              loading={isFetching}
+              showRecords
             />
           )}
         </>

@@ -1,10 +1,17 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import dynamic from "next/dynamic";
+import { useCallback, useState } from "react";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Lock, Printer } from "lucide-react";
 import { api, ApiRequestError } from "@/lib/api";
 import { useCurrentUser } from "@/components/CurrentUserContext";
+import CycleHeaderMeta from "@/components/CycleHeaderMeta";
 import CycleStatementView from "@/components/CycleStatementView";
+
+const CycleMealRateChart = dynamic(() => import("@/components/CycleMealRateChart"), {
+  ssr: false,
+});
 import {
   AlertDialog,
   AlertDialogAction,
@@ -50,25 +57,20 @@ function OverviewSkeleton() {
 
 export default function OverviewPage() {
   const { user } = useCurrentUser();
-  const [summary, setSummary] = useState<MessSummary | null>(null);
-  const [loading, setLoading] = useState(true);
+  const queryClient = useQueryClient();
   const [lockError, setLockError] = useState<string | null>(null);
   const [closing, setClosing] = useState(false);
   const [confirmOpen, setConfirmOpen] = useState(false);
   const [nextLabel, setNextLabel] = useState("");
 
-  const loadCurrentSummary = useCallback(() => {
-    setLoading(true);
-    api
-      .get<MessSummary>("/summary")
-      .then(setSummary)
-      .finally(() => setLoading(false));
-  }, []);
-
-  useEffect(() => {
-    // eslint-disable-next-line react-hooks/set-state-in-effect
-    loadCurrentSummary();
-  }, [loadCurrentSummary]);
+  const {
+    data: summary,
+    isLoading,
+    isFetching,
+  } = useQuery({
+    queryKey: ["summary", "current"],
+    queryFn: () => api.get<MessSummary>("/summary"),
+  });
 
   const handleCloseCycle = useCallback(async () => {
     if (!summary || summary.isClosed) return;
@@ -80,13 +82,13 @@ export default function OverviewPage() {
       });
       setNextLabel("");
       setConfirmOpen(false);
-      loadCurrentSummary();
+      await queryClient.invalidateQueries();
     } catch (err) {
       setLockError(err instanceof ApiRequestError ? err.message : "Could not close cycle.");
     } finally {
       setClosing(false);
     }
-  }, [summary, nextLabel, loadCurrentSummary]);
+  }, [summary, nextLabel, queryClient]);
 
   const firstName = user?.name.split(" ")[0];
 
@@ -99,12 +101,13 @@ export default function OverviewPage() {
             {firstName ? `Good to see you, ${firstName}` : "Overview"}
           </h1>
           {summary && (
-            <p className="text-xs font-mono text-muted mt-1.5">
-              Cycle #{summary.cycleNumber}
-              {summary.label ? ` — ${summary.label}` : ""} ·{" "}
-              {new Date(summary.startDate).toLocaleDateString()} –{" "}
-              {summary.endDate ? new Date(summary.endDate).toLocaleDateString() : "Present"}
-            </p>
+            <CycleHeaderMeta
+              cycleNumber={summary.cycleNumber}
+              managerName={summary.manager.name}
+              startDate={summary.startDate}
+              endDate={summary.endDate}
+              isClosed={summary.isClosed}
+            />
           )}
         </div>
 
@@ -192,15 +195,18 @@ export default function OverviewPage() {
         </div>
       )}
 
-      {!summary ? (
+      {isLoading || !summary ? (
         <OverviewSkeleton />
       ) : (
-        <CycleStatementView
-          summary={summary}
-          messName={user?.mess?.name}
-          currentUserId={user?.id}
-          loading={loading}
-        />
+        <>
+          <CycleStatementView
+            summary={summary}
+            messName={user?.mess?.name}
+            currentUserId={user?.id}
+            loading={isFetching}
+          />
+          <CycleMealRateChart />
+        </>
       )}
     </div>
   );

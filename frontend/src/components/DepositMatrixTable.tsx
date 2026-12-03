@@ -10,6 +10,13 @@ import {
 import { Check, ChevronLeft, ChevronRight, Pencil, Plus, Trash2, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card, CardHeader, CardTitle } from "@/components/ui/card";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
 import { ActionTooltip } from "@/components/ui/tooltip";
 import {
   AlertDialog,
@@ -21,6 +28,7 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
+import { useIsMobile } from "@/lib/useIsMobile";
 import type { Role } from "@/lib/types";
 
 export interface DepositCellData {
@@ -55,7 +63,8 @@ interface DepositMatrixTableProps {
   onDeleteColumn: (columnName: string) => Promise<void>;
 }
 
-const COLS_PER_PAGE = 4;
+const DESKTOP_COLS_PER_PAGE = 4;
+const MOBILE_COLS_PER_PAGE = 2;
 export const OPENING_COL_KEY = "__OPENING__";
 const columnHelper = createColumnHelper<MemberDepositRow>();
 
@@ -87,6 +96,7 @@ export default function DepositMatrixTable({
   onDeleteColumn,
 }: DepositMatrixTableProps) {
   const [colPage, setColPage] = useState(0);
+  const [mobileSelectedCol, setMobileSelectedCol] = useState("");
   const [editMode, setEditMode] = useState(false);
   const [colRenames, setColRenames] = useState<Record<string, string>>({});
   const [cellDrafts, setCellDrafts] = useState<Record<string, string>>({});
@@ -103,13 +113,20 @@ export default function DepositMatrixTable({
     [columnsList]
   );
 
-  const totalColPages = Math.max(1, Math.ceil(columnsList.length / COLS_PER_PAGE));
+  const isMobile = useIsMobile();
+  const colsPerPage = isMobile ? MOBILE_COLS_PER_PAGE : DESKTOP_COLS_PER_PAGE;
+  const activeMobileCol =
+    mobileSelectedCol && columnsList.includes(mobileSelectedCol)
+      ? mobileSelectedCol
+      : (columnsList[0] ?? "");
+
+  const totalColPages = Math.max(1, Math.ceil(columnsList.length / colsPerPage));
   const safeColPage = Math.min(colPage, totalColPages - 1);
 
   const visibleColumns = useMemo(() => {
-    const start = safeColPage * COLS_PER_PAGE;
-    return columnsList.slice(start, start + COLS_PER_PAGE);
-  }, [columnsList, safeColPage]);
+    const start = safeColPage * colsPerPage;
+    return columnsList.slice(start, start + colsPerPage);
+  }, [columnsList, safeColPage, colsPerPage]);
 
   function openAddModal() {
     setNewColumnName(`Cash ${cashColumnsOnly.length + 1}`);
@@ -296,8 +313,8 @@ export default function DepositMatrixTable({
     getCoreRowModel: getCoreRowModel(),
   });
 
-  const startIdx = safeDatePageOrZero(safeColPage) * COLS_PER_PAGE + 1;
-  const endIdx = Math.min((safeColPage + 1) * COLS_PER_PAGE, columnsList.length);
+  const startIdx = safeDatePageOrZero(safeColPage) * colsPerPage + 1;
+  const endIdx = Math.min((safeColPage + 1) * colsPerPage, columnsList.length);
   const canToggleEdit = isManager && isCycleOpen && cashColumnsOnly.length > 0;
 
   return (
@@ -307,7 +324,7 @@ export default function DepositMatrixTable({
           <CardTitle>Cycle #{cycleNumber} · Member Deposits</CardTitle>
 
           <div className="flex flex-wrap items-center gap-2">
-            {columnsList.length > COLS_PER_PAGE && (
+            {!isMobile && columnsList.length > colsPerPage && (
               <div className="flex items-center gap-1.5 mr-2">
                 <span className="text-xs font-mono text-muted">
                   Columns {startIdx}–{endIdx} of {columnsList.length}
@@ -400,10 +417,142 @@ export default function DepositMatrixTable({
         </CardHeader>
 
         {columnsList.length === 0 ? (
-          <p className="pl-8 pr-6 pb-6 text-sm text-muted">
+          <p className="pl-6 sm:pl-8 pr-4 sm:pr-6 pb-6 text-sm text-muted">
             No deposits recorded for this cycle yet.{" "}
             {isManager && isCycleOpen && "Click + above to add Cash 1."}
           </p>
+        ) : isMobile ? (
+          <div>
+            <div className="pl-6 pr-4 pb-3 flex items-center gap-2">
+              <Select value={activeMobileCol} onValueChange={setMobileSelectedCol}>
+                <SelectTrigger aria-label="Select deposit column" className="w-full h-10 bg-white/70 text-sm">
+                  <SelectValue placeholder="Select deposit" />
+                </SelectTrigger>
+                <SelectContent>
+                  {columnsList.map((col) => (
+                    <SelectItem key={col} value={col}>
+                      {col === OPENING_COL_KEY ? `Opening (Cycle #${cycleNumber - 1})` : col}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+
+              {isManager && isCycleOpen && editMode && activeMobileCol && activeMobileCol !== OPENING_COL_KEY && (
+                <ActionTooltip label={`Delete ${activeMobileCol}`}>
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="icon"
+                    aria-label={`Delete ${activeMobileCol}`}
+                    onClick={() => setDeleteTarget(activeMobileCol)}
+                    className="shrink-0 text-brick border-brick/40 hover:bg-brick-soft/30"
+                  >
+                    <Trash2 className="h-4 w-4" />
+                  </Button>
+                </ActionTooltip>
+              )}
+            </div>
+
+            {isManager && isCycleOpen && editMode && activeMobileCol && activeMobileCol !== OPENING_COL_KEY && (
+              <div className="pl-6 pr-4 pb-3">
+                <label className="block text-[10px] uppercase tracking-wider text-muted mb-1">
+                  Rename column
+                </label>
+                <input
+                  type="text"
+                  aria-label={`Rename ${activeMobileCol}`}
+                  value={colRenames[activeMobileCol] ?? activeMobileCol}
+                  onChange={(e) =>
+                    setColRenames((prev) => ({ ...prev, [activeMobileCol]: e.target.value }))
+                  }
+                  className="w-full h-9 rounded border border-teal bg-white px-3 text-sm text-ink focus:outline-hidden"
+                />
+              </div>
+            )}
+
+            <div className="pl-2">
+              <table className="w-full text-sm">
+                <thead>
+                  <tr className="border-b border-paper-line text-muted">
+                    <th
+                      scope="col"
+                      className="pl-5 pr-3 py-2.5 text-left font-medium text-xs uppercase tracking-wider"
+                    >
+                      Member
+                    </th>
+                    <th
+                      scope="col"
+                      className="pl-3 pr-5 py-2.5 text-right font-medium text-xs uppercase tracking-wider"
+                    >
+                      {activeMobileCol === OPENING_COL_KEY ? "Opening" : activeMobileCol}
+                    </th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {rows.map((row) => {
+                    const isOpening = activeMobileCol === OPENING_COL_KEY;
+                    const key = `${activeMobileCol}::${row.userId}`;
+                    const amt = isOpening
+                      ? row.openingBalance
+                      : (row.cellsByColumn[activeMobileCol]?.amount ?? 0);
+
+                    return (
+                      <tr key={row.userId} className="border-b border-paper-line last:border-0">
+                        <td className="pl-5 pr-3 py-3 text-left">
+                          <div className="font-medium text-ink">
+                            {row.name}
+                            {row.userId === currentUserId && (
+                              <span className="ml-1.5 text-xs text-muted font-normal">(you)</span>
+                            )}
+                          </div>
+                          <span className="block font-mono text-[11px] font-medium text-teal-deep tabular-nums mt-0.5">
+                            Total: {money(row.total)}
+                          </span>
+                        </td>
+                        <td className="pl-3 pr-5 py-3 text-right">
+                          {editMode && isManager && isCycleOpen && !isOpening ? (
+                            <input
+                              type="number"
+                              min="0"
+                              step="1"
+                              aria-label={`${row.name} deposit for ${activeMobileCol}`}
+                              value={cellDrafts[key] ?? String(amt)}
+                              onChange={(e) =>
+                                setCellDrafts((prev) => ({ ...prev, [key]: e.target.value }))
+                              }
+                              className="w-24 rounded border border-teal bg-white px-2 py-1 text-right font-mono text-sm text-ink focus:outline-hidden"
+                            />
+                          ) : (
+                            <span
+                              className={`font-mono tabular-nums ${
+                                amt > 0 ? "text-ink" : "text-muted"
+                              }`}
+                            >
+                              {money(amt)}
+                            </span>
+                          )}
+                        </td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+                <tfoot>
+                  <tr className="bg-paper-warm/50 font-medium border-t border-paper-line">
+                    <td className="bg-paper-warm pl-5 pr-3 py-3 text-xs uppercase tracking-wider text-ink">
+                      Column Total
+                    </td>
+                    <td className="bg-paper-warm pl-3 pr-5 py-3 text-right font-mono font-semibold text-teal-deep tabular-nums">
+                      {money(
+                        activeMobileCol === OPENING_COL_KEY
+                          ? openingTotal
+                          : (columnTotals[activeMobileCol] ?? 0)
+                      )}
+                    </td>
+                  </tr>
+                </tfoot>
+              </table>
+            </div>
+          </div>
         ) : (
           <div className="overflow-x-auto pl-2">
             <table className="w-full text-sm">
@@ -417,11 +566,11 @@ export default function DepositMatrixTable({
                         <th
                           key={header.id}
                           scope="col"
-                          className={`py-2.5 font-medium text-xs uppercase tracking-wider ${
+                          className={`py-2.5 font-medium text-xs uppercase tracking-wider whitespace-nowrap ${
                             isFirst
-                              ? "sticky left-0 z-10 bg-paper pl-6 pr-3 text-left"
+                              ? "sm:sticky sm:left-0 sm:z-10 bg-paper pl-5 pr-3 sm:pl-6 text-left"
                               : isLast
-                                ? "sticky right-0 z-10 bg-paper pl-3 pr-6 text-right"
+                                ? "sm:sticky sm:right-0 sm:z-10 bg-paper pl-3 pr-5 sm:pr-6 text-right"
                                 : "px-3 text-right"
                           }`}
                         >
@@ -441,11 +590,11 @@ export default function DepositMatrixTable({
                       return (
                         <td
                           key={cell.id}
-                          className={`py-3 ${
+                          className={`py-3 whitespace-nowrap ${
                             isFirst
-                              ? "sticky left-0 z-10 bg-paper pl-6 pr-3 text-left"
+                              ? "sm:sticky sm:left-0 sm:z-10 bg-paper pl-5 pr-3 sm:pl-6 text-left"
                               : isLast
-                                ? "sticky right-0 z-10 bg-paper pl-3 pr-6 text-right"
+                                ? "sm:sticky sm:right-0 sm:z-10 bg-paper pl-3 pr-5 sm:pr-6 text-right"
                                 : "px-3 text-right"
                           }`}
                         >
@@ -458,27 +607,27 @@ export default function DepositMatrixTable({
               </tbody>
               <tfoot>
                 <tr className="bg-paper-warm/50 font-medium border-t border-paper-line">
-                  <td className="sticky left-0 z-10 bg-paper-warm/90 pl-6 pr-3 py-3 text-xs uppercase tracking-wider text-ink">
+                  <td className="sm:sticky sm:left-0 sm:z-10 bg-paper-warm pl-5 pr-3 sm:pl-6 py-3 text-xs uppercase tracking-wider text-ink whitespace-nowrap">
                     Column Total
                   </td>
                   {visibleColumns.map((col) =>
                     col === OPENING_COL_KEY ? (
                       <td
                         key="total_opening"
-                        className="px-3 py-3 text-right font-mono font-semibold text-muted"
+                        className="px-3 py-3 text-right font-mono font-semibold text-muted whitespace-nowrap"
                       >
                         {money(openingTotal)}
                       </td>
                     ) : (
                       <td
                         key={`total_${col}`}
-                        className="px-3 py-3 text-right font-mono font-semibold text-ink"
+                        className="px-3 py-3 text-right font-mono font-semibold text-ink whitespace-nowrap"
                       >
                         {money(columnTotals[col] ?? 0)}
                       </td>
                     )
                   )}
-                  <td className="sticky right-0 z-10 bg-paper-warm/90 pl-3 pr-6 py-3 text-right font-mono font-semibold text-teal-deep">
+                  <td className="sm:sticky sm:right-0 sm:z-10 bg-paper-warm pl-3 pr-5 sm:pr-6 py-3 text-right font-mono font-semibold text-teal-deep whitespace-nowrap">
                     {money(grandTotal)}
                   </td>
                 </tr>

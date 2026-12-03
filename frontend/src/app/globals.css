@@ -195,4 +195,22 @@ html::-webkit-scrollbar-thumb:hover {
   .print-only-statement {
     display: block !important;
   }
+
+  .print-only-statement h2 {
+    break-after: avoid;
+    page-break-after: avoid;
+  }
+
+  .print-only-statement thead {
+    display: table-header-group;
+  }
+
+  .print-only-statement tfoot {
+    display: table-row-group;
+  }
+
+  .print-only-statement tr {
+    break-inside: avoid;
+    page-break-inside: avoid;
+  }
 }

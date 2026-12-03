@@ -1,4 +1,5 @@
 import crypto from "node:crypto";
+import type { BillingOverview, MessPlan, PaymentMethod } from "@2nd-home/shared";
 import prisma from "../lib/prisma.js";
 import { ApiError } from "../utils/apiError.js";
 
@@ -25,13 +26,13 @@ export async function generateUniquePaymentRef(): Promise<string> {
   return `2H${crypto.randomBytes(2).toString("hex").toUpperCase()}`;
 }
 
-export function isMessProActive(mess: { plan: "FREE" | "PRO"; proExpiresAt: Date | null }): boolean {
+export function isMessProActive(mess: { plan: MessPlan; proExpiresAt: Date | null }): boolean {
   if (mess.plan !== "PRO") return false;
   if (!mess.proExpiresAt) return true;
   return mess.proExpiresAt.getTime() > Date.now();
 }
 
-export async function getBillingOverview(messId: string) {
+export async function getBillingOverview(messId: string): Promise<BillingOverview> {
   const [mess, approvedMembers, paymentRequests] = await Promise.all([
     prisma.mess.findUnique({
       where: { id: messId },
@@ -62,7 +63,7 @@ export async function getBillingOverview(messId: string) {
 interface SubmitUpgradeInput {
   messId: string;
   requestedById: string;
-  method: "BKASH" | "NAGAD";
+  method: PaymentMethod;
   months: number;
 }
 

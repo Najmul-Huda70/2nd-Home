@@ -13,10 +13,16 @@ function StatCard({ label, value, hint, tone = "default" }: StatCardProps) {
     tone === "positive" ? "text-teal-deep" : tone === "negative" ? "text-brick" : "text-ink";
 
   return (
-    <Card className="pl-7 pr-5 py-4 min-h-[104px]">
-      <p className="text-xs uppercase tracking-widest text-muted mb-2">{label}</p>
-      <p className={`font-mono text-2xl font-medium ${valueColor}`}>{value}</p>
-      {hint && <p className="text-xs text-muted mt-1.5">{hint}</p>}
+    <Card className="pl-5 pr-3 sm:pl-7 sm:pr-5 py-3 sm:py-4 min-h-[88px] sm:min-h-[104px] min-w-0">
+      <p className="text-[10px] sm:text-xs uppercase tracking-wider sm:tracking-widest text-muted mb-1.5 sm:mb-2 truncate">
+        {label}
+      </p>
+      <p
+        className={`font-mono text-base sm:text-2xl font-semibold sm:font-medium tabular-nums truncate ${valueColor}`}
+      >
+        {value}
+      </p>
+      {hint && <p className="text-[11px] sm:text-xs text-muted mt-1 sm:mt-1.5 truncate">{hint}</p>}
     </Card>
   );
 }
