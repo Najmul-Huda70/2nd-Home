@@ -23,6 +23,15 @@
 
 ---
 
+## Demo Walkthrough
+
+Watch how **2nd Home** works for both roles (demo accounts are strictly read-only):
+
+- **Demo Manager Walkthrough:** [Watch `demo-manager.mp4`](./docs/media/demo-manager.mp4) — overview, meal matrix, expenses, deposits, cycle archive, and A4 PDF statements.
+- **Demo Member Walkthrough:** [Watch `demo-member.mp4`](./docs/media/demo-member.mp4) — personal ledger, balance tracking, and cycle history.
+
+---
+
 ## Key Features
 
 - **Multi-Tenant Workspaces:** Create a mess or join via invite code (`DEMO-2NDHOME`), with Manager approval gating (`PENDING → APPROVED / REJECTED / REMOVED`).
@@ -63,6 +72,12 @@ Building **2nd Home** end-to-end taught me how to design and ship a production-s
 - **Transactional Workflows:** Using Prisma `$transaction` with Nodemailer for atomic 6-digit email OTP verification and cycle closure.
 - **Data-Heavy UI & Print Engineering:** Building editable matrix tables with TanStack Table, optimistic/cached queries with TanStack Query, trend charts with Recharts, and multi-page A4 print stylesheets (`@media print`).
 - **Core Web Vitals, Accessibility & Automated Testing:** Self-hosting fonts with `next/font/google` (LCP/CLS), dynamic code splitting, `React.memo`/`useMemo`, skip-links & ARIA landmarks (a11y), plus unit testing with Vitest and E2E testing with Playwright.
+
+---
+
+## Quick Start & Local Setup
+
+Want to run **2nd Home** locally, configure `.env` / SMTP, or run the Vitest & Playwright test suites? See the step-by-step **[Quick Start Guide](./docs/QUICK_START.md)**.
 
 ---
 
