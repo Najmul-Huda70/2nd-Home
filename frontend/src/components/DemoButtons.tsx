@@ -37,13 +37,13 @@ export default function DemoButtons() {
     <div>
       <div className="flex items-center gap-3 my-6">
         <div className="ledger-rule flex-1" />
-        <span className="text-xs uppercase tracking-widest text-muted">
+        <span className="text-xs uppercase tracking-widest text-muted whitespace-nowrap">
           or try it instantly
         </span>
         <div className="ledger-rule flex-1" />
       </div>
 
-      <div className="grid grid-cols-2 gap-3">
+      <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 sm:gap-3">
         <button
           type="button"
           onClick={() => handleDemo("MANAGER")}

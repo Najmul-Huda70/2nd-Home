@@ -39,50 +39,54 @@ export default async function LandingPage() {
 
   return (
     <div className="min-h-screen bg-paper text-ink">
-      <header className="max-w-5xl mx-auto px-6 py-6 flex items-center justify-between">
-        <div className="flex items-baseline gap-2.5">
-          <span className="font-display text-2xl text-ink">2nd Home</span>
-          <span className="text-xs uppercase tracking-widest text-muted">Mess Ledger</span>
+      <header className="max-w-5xl mx-auto px-4 sm:px-6 py-4 sm:py-6 flex flex-wrap items-center justify-between gap-3">
+        <div className="flex items-baseline gap-2 min-w-0">
+          <span className="font-display text-xl sm:text-2xl text-ink whitespace-nowrap">
+            2nd Home
+          </span>
+          <span className="hidden sm:inline text-xs uppercase tracking-widest text-muted whitespace-nowrap">
+            Mess Ledger
+          </span>
         </div>
-        <div className="flex items-center gap-3">
+        <nav aria-label="Authentication" className="flex items-center gap-2 sm:gap-3 shrink-0">
           <Link
             href="/login"
-            className="text-sm font-medium text-ink hover:text-teal-deep transition-colors px-3 py-2"
+            className="text-xs sm:text-sm font-medium text-ink hover:text-teal-deep transition-colors px-2.5 sm:px-3 py-2 whitespace-nowrap"
           >
             Sign in
           </Link>
           <Link
             href="/register"
-            className="rounded-card bg-ink text-paper text-sm font-medium px-4 py-2 hover:bg-ink-soft transition-colors"
+            className="rounded-card bg-ink text-paper text-xs sm:text-sm font-medium px-3 sm:px-4 py-2 hover:bg-ink-soft transition-colors whitespace-nowrap"
           >
             Start free
           </Link>
-        </div>
+        </nav>
       </header>
 
-      <main className="max-w-5xl mx-auto px-6 pt-10 pb-20">
-        <section className="ledger-card p-8 sm:p-12 mb-12">
-          <p className="text-xs uppercase tracking-widest text-muted mb-3">
+      <main className="max-w-5xl mx-auto px-4 sm:px-6 pt-4 sm:pt-10 pb-16 sm:pb-20">
+        <section className="ledger-card p-5 sm:p-10 md:p-12 mb-10 sm:mb-12">
+          <p className="text-[11px] sm:text-xs uppercase tracking-widest text-muted mb-2.5 sm:mb-3">
             Built for bachelor messes &amp; student hostels
           </p>
-          <h1 className="font-display text-4xl sm:text-5xl text-ink leading-tight max-w-2xl mb-5">
+          <h1 className="font-display text-3xl sm:text-4xl lg:text-5xl text-ink leading-tight max-w-2xl mb-4 sm:mb-5">
             Replace the messy paper notebook with a shared digital ledger.
           </h1>
-          <p className="text-base sm:text-lg text-ink-soft max-w-2xl mb-8">
+          <p className="text-sm sm:text-lg text-ink-soft max-w-2xl mb-6 sm:mb-8">
             Track daily meals, bazaar expenses, shared house rent, and member deposits in one
             place—with instant meal-rate calculation and zero end-of-month arguments.
           </p>
 
-          <div className="flex flex-wrap items-center gap-3 mb-8">
+          <div className="flex flex-col sm:flex-row flex-wrap items-stretch sm:items-center gap-3 mb-8">
             <Link
               href="/register"
-              className="rounded-card bg-ink text-paper px-6 py-3 text-sm font-medium hover:bg-ink-soft transition-colors"
+              className="rounded-card bg-ink text-paper px-6 py-3 text-sm font-medium text-center hover:bg-ink-soft transition-colors"
             >
               Create your mess free
             </Link>
             <Link
               href="/login"
-              className="rounded-card border border-paper-line bg-white/70 px-6 py-3 text-sm font-medium text-ink hover:border-teal transition-colors"
+              className="rounded-card border border-paper-line bg-white/70 px-6 py-3 text-sm font-medium text-ink text-center hover:border-teal transition-colors"
             >
               Log in to existing mess
             </Link>
