@@ -64,8 +64,9 @@ export default async function LandingPage() {
         </nav>
       </header>
 
-      <main className="max-w-5xl mx-auto px-4 sm:px-6 pt-4 sm:pt-10 pb-16 sm:pb-20">
-        <section className="ledger-card p-5 sm:p-10 md:p-12 mb-10 sm:mb-12">
+      <main className="max-w-5xl mx-auto px-4 sm:px-6 pt-4 sm:pt-6 md:pt-0 pb-16 sm:pb-20">
+        <div className="md:min-h-[calc(100dvh-5.5rem)] md:flex md:items-center md:py-6 mb-10 sm:mb-12 md:mb-4">
+          <section className="ledger-card w-full p-5 sm:p-10 md:p-12">
           <p className="text-[11px] sm:text-xs uppercase tracking-widest text-muted mb-2.5 sm:mb-3">
             Built for bachelor messes &amp; student hostels
           </p>
@@ -92,10 +93,11 @@ export default async function LandingPage() {
             </Link>
           </div>
 
-          <div className="max-w-sm">
-            <DemoButtons />
-          </div>
-        </section>
+            <div className="max-w-sm">
+              <DemoButtons />
+            </div>
+          </section>
+        </div>
 
         <section className="mb-14">
           <p className="text-xs uppercase tracking-widest text-muted mb-2">Features</p>
@@ -165,9 +167,23 @@ export default async function LandingPage() {
         </section>
       </main>
 
-      <footer className="border-t border-paper-line py-6 text-center text-xs text-muted">
-        2nd Home · Digital mess ledger · Hosted on{" "}
-        <span className="font-mono">2nd-home.najmul70.me</span>
+      <footer className="border-t border-paper-line py-6 text-xs text-muted">
+        <div className="max-w-5xl mx-auto px-4 sm:px-6 flex flex-col sm:flex-row items-center sm:justify-between gap-2 text-center sm:text-left">
+          <p>
+            &copy; {new Date().getFullYear()} 2nd Home &middot; All rights reserved
+          </p>
+          <p>
+            Developed by{" "}
+            <a
+              href="https://najmul.me"
+              target="_blank"
+              rel="noopener noreferrer"
+              className="font-medium text-teal-deep hover:text-teal transition-colors hover:underline underline-offset-2"
+            >
+              Najmul
+            </a>
+          </p>
+        </div>
       </footer>
     </div>
   );

@@ -20,6 +20,7 @@ export interface CurrentUser {
   email: string;
   role: Role;
   status: AccountStatus;
+  isDemo?: boolean;
   isSuperAdmin?: boolean;
   createdAt?: string;
 }

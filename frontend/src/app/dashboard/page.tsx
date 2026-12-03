@@ -4,7 +4,7 @@ import dynamic from "next/dynamic";
 import { useCallback, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Lock, Printer } from "lucide-react";
-import { api, ApiRequestError } from "@/lib/api";
+import { api, ApiRequestError, notifyDemoReadOnly } from "@/lib/api";
 import { useCurrentUser } from "@/components/CurrentUserContext";
 import CycleHeaderMeta from "@/components/CycleHeaderMeta";
 import CycleStatementView from "@/components/CycleStatementView";
@@ -131,7 +131,16 @@ export default function OverviewPage() {
                 </Button>
               </ActionTooltip>
               {user?.role === "MANAGER" && !summary.isClosed && (
-                <AlertDialog open={confirmOpen} onOpenChange={setConfirmOpen}>
+                <AlertDialog
+                  open={confirmOpen}
+                  onOpenChange={(open) => {
+                    if (open && user?.isDemo) {
+                      notifyDemoReadOnly();
+                      return;
+                    }
+                    setConfirmOpen(open);
+                  }}
+                >
                   <ActionTooltip label="Close cycle & start next">
                     <AlertDialogTrigger asChild>
                       <Button

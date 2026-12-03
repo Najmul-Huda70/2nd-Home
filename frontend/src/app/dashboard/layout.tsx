@@ -1,4 +1,5 @@
 import { CurrentUserProvider } from "@/components/CurrentUserContext";
+import DemoReadOnlyNotice from "@/components/DemoReadOnlyNotice";
 import QueryProvider from "@/components/QueryProvider";
 import Sidebar from "@/components/Sidebar";
 import { TooltipProvider } from "@/components/ui/tooltip";
@@ -16,6 +17,7 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
               Skip to main content
             </a>
             <Sidebar />
+            <DemoReadOnlyNotice />
             <div className="flex-1 overflow-y-auto md:overflow-visible md:pl-60 print:pl-0 print:overflow-visible">
               <main id="main-content" tabIndex={-1} className="px-4 sm:px-8 py-6 sm:py-8 max-w-5xl mx-auto focus:outline-none">
                 {children}

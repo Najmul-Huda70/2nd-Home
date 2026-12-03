@@ -154,6 +154,9 @@ export default function MealMatrixTable({
       }
       setEditMode(false);
       setDrafts({});
+    } catch {
+      setEditMode(false);
+      setDrafts({});
     } finally {
       setSaving(false);
     }
@@ -583,8 +586,10 @@ export default function MealMatrixTable({
               setAddingDate(true);
               try {
                 await onAddDate(newDate);
-                setAddOpen(false);
+              } catch {
+                // Parent handles actionError / demo read-only notification
               } finally {
+                setAddOpen(false);
                 setAddingDate(false);
               }
             }}

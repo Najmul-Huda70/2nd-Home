@@ -184,6 +184,10 @@ export default function DepositMatrixTable({
       setEditMode(false);
       setColRenames({});
       setCellDrafts({});
+    } catch {
+      setEditMode(false);
+      setColRenames({});
+      setCellDrafts({});
     } finally {
       setSaving(false);
     }
@@ -648,8 +652,10 @@ export default function DepositMatrixTable({
               setAdding(true);
               try {
                 await onAddColumn(clean);
-                setAddOpen(false);
+              } catch {
+                // Parent handles actionError / demo read-only notification
               } finally {
+                setAddOpen(false);
                 setAdding(false);
               }
             }}

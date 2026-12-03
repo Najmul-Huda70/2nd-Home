@@ -177,6 +177,7 @@ export async function loginUser(email: string, password: string) {
     messId: user.messId,
     role: user.role,
     status: user.status,
+    isDemo: user.isDemo,
   });
   return { token, user: sanitizeUser(user) };
 }
@@ -201,6 +202,7 @@ export async function loginDemoUser(role: "MANAGER" | "MEMBER") {
     messId: user.messId,
     role: user.role,
     status: user.status,
+    isDemo: user.isDemo,
   });
   return { token, user: sanitizeUser(user) };
 }

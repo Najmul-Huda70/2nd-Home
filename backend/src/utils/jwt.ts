@@ -16,6 +16,7 @@ export interface JwtPayload {
   messId: string;
   role: Role;
   status: AccountStatus;
+  isDemo?: boolean;
 }
 
 export function signToken(payload: JwtPayload): string {

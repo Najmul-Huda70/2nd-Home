@@ -3,6 +3,16 @@
 import { ApiEnvelope } from "./types";
 import { getToken } from "./auth";
 
+export const DEMO_READONLY_MESSAGE =
+  "This is a demo account. You cannot update any information.";
+export const DEMO_READONLY_EVENT = "demo-readonly-notice";
+
+export function notifyDemoReadOnly(message = DEMO_READONLY_MESSAGE) {
+  if (typeof window !== "undefined") {
+    window.dispatchEvent(new CustomEvent(DEMO_READONLY_EVENT, { detail: message }));
+  }
+}
+
 export class ApiRequestError extends Error {
   status: number;
   constructor(status: number, message: string) {
@@ -34,7 +44,11 @@ export async function apiFetch<T>(
   const body = (await res.json().catch(() => null)) as ApiEnvelope<T> | null;
 
   if (!res.ok || !body?.success) {
-    throw new ApiRequestError(res.status, body?.message ?? "Something went wrong");
+    const message = body?.message ?? "Something went wrong";
+    if (res.status === 403 && message.toLowerCase().includes("demo account")) {
+      notifyDemoReadOnly(message);
+    }
+    throw new ApiRequestError(res.status, message);
   }
 
   return body.data;

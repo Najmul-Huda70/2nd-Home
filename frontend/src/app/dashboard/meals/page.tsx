@@ -3,7 +3,7 @@
 import dynamic from "next/dynamic";
 import { useCallback, useMemo, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { api, ApiRequestError } from "@/lib/api";
+import { api, ApiRequestError, notifyDemoReadOnly } from "@/lib/api";
 import { useIsMobile } from "@/lib/useIsMobile";
 import { useCurrentUser } from "@/components/CurrentUserContext";
 import CycleHeaderMeta from "@/components/CycleHeaderMeta";
@@ -119,6 +119,10 @@ export default function MealsPage() {
   }, [matrix]);
 
   async function handleAddDate(date: string) {
+    if (user?.isDemo) {
+      notifyDemoReadOnly();
+      throw new Error("Demo account");
+    }
     setActionError(null);
     try {
       await api.post("/meals/date", { date });
@@ -132,6 +136,10 @@ export default function MealsPage() {
   async function handleSaveEdits(
     updatesByDate: Array<{ date: string; entries: Array<{ userId: string; points: number }> }>
   ) {
+    if (user?.isDemo) {
+      notifyDemoReadOnly();
+      throw new Error("Demo account");
+    }
     setActionError(null);
     try {
       await Promise.all(
@@ -145,6 +153,10 @@ export default function MealsPage() {
   }
 
   async function handleDeleteDate(date: string) {
+    if (user?.isDemo) {
+      notifyDemoReadOnly();
+      return;
+    }
     setActionError(null);
     try {
       await api.delete(`/meals/date/${date}`);

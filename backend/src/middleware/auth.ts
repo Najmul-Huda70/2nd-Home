@@ -17,7 +17,7 @@ declare global {
  * and blocks anyone whose account isn't APPROVED yet (mirrors the
  * PENDING/REJECTED gate enforced at the edge in middleware.ts).
  */
-export function authenticate(
+export async function authenticate(
   req: Request,
   _res: Response,
   next: NextFunction
@@ -38,6 +38,21 @@ export function authenticate(
 
   if (payload.status !== "APPROVED") {
     throw new ApiError(403, "Account is not approved yet");
+  }
+
+  const isMutation = !["GET", "HEAD", "OPTIONS"].includes(req.method.toUpperCase());
+  if (isMutation) {
+    let isDemo = payload.isDemo;
+    if (isDemo === undefined) {
+      const dbUser = await prisma.user.findUnique({
+        where: { id: payload.userId },
+        select: { isDemo: true },
+      });
+      isDemo = dbUser?.isDemo ?? false;
+    }
+    if (isDemo) {
+      throw new ApiError(403, "This is a demo account. You cannot update any information.");
+    }
   }
 
   req.user = payload;

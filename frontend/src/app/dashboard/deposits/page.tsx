@@ -3,7 +3,7 @@
 import dynamic from "next/dynamic";
 import { useCallback, useMemo, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { api, ApiRequestError } from "@/lib/api";
+import { api, ApiRequestError, notifyDemoReadOnly } from "@/lib/api";
 import { useIsMobile } from "@/lib/useIsMobile";
 import { useCurrentUser } from "@/components/CurrentUserContext";
 import CycleHeaderMeta from "@/components/CycleHeaderMeta";
@@ -140,6 +140,10 @@ export default function DepositsPage() {
   }, [matrix]);
 
   async function handleAddColumn(columnName: string) {
+    if (user?.isDemo) {
+      notifyDemoReadOnly();
+      throw new Error("Demo account");
+    }
     setActionError(null);
     try {
       await api.post("/deposits/column", { columnName });
@@ -154,6 +158,10 @@ export default function DepositsPage() {
     renames: Array<{ from: string; to: string }>,
     updates: Array<{ userId: string; columnName: string; amount: number }>
   ) {
+    if (user?.isDemo) {
+      notifyDemoReadOnly();
+      throw new Error("Demo account");
+    }
     setActionError(null);
     try {
       await api.put("/deposits/matrix", { renames, updates });
@@ -167,6 +175,10 @@ export default function DepositsPage() {
   }
 
   async function handleDeleteColumn(columnName: string) {
+    if (user?.isDemo) {
+      notifyDemoReadOnly();
+      return;
+    }
     setActionError(null);
     try {
       await api.delete(`/deposits/column/${encodeURIComponent(columnName)}`);
