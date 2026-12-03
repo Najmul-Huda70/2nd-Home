@@ -9,11 +9,11 @@
 [![PostgreSQL](https://img.shields.io/badge/PostgreSQL-Neon-336791?logo=postgresql&logoColor=white)](https://neon.tech/)
 [![TypeScript](https://img.shields.io/badge/TypeScript-5-3178C6?logo=typescript&logoColor=white)](https://www.typescriptlang.org/)
 
-[![Live Demo](https://img.shields.io/badge/Live%20Demo-2nd--home--2026.vercel.app-000000?logo=vercel&logoColor=white)](https://2nd-home-2026.vercel.app/)
+[![Live Demo](https://img.shields.io/badge/Live%20Demo-2nd--home.najmul70.me-000000?logo=vercel&logoColor=white)](https://2nd-home.najmul70.me)
 [![Portfolio](https://img.shields.io/badge/Developer-najmul.me-2b6e62)](https://najmul.me)
-[![Repo](https://img.shields.io/badge/GitHub-Najmul--Huda70%2F2nd--Home-181717?logo=github&logoColor=white)](https://github.com/Najmul-Huda70/2nd-Home)
 
-<img width="1327" height="696" alt="2nd Home Dashboard Preview" src="https://github.com/user-attachments/assets/75a4312c-d341-41a7-83aa-37cd8218069c" />
+<img width="1324" height="732" alt="image" src="https://github.com/user-attachments/assets/c5555255-cb28-4b3a-8cb0-aeb7c4d84fd5" />
+
 
 ---
 
@@ -38,17 +38,6 @@
 
 ---
 
-## Accounting Formulas
-
-```text
-Meal Rate            = Bazaar Total / Total Meal Points
-Shared Fixed Charges = (Rent + Utility + Salary + Other) / Approved Member Count
-User Cost            = (User Points × Meal Rate) + Shared Fixed Charges
-User Balance         = Opening Balance + User Deposit − User Cost
-```
-
----
-
 ## Tech Stack
 
 | Layer | Technology |
@@ -61,99 +50,6 @@ User Balance         = Opening Balance + User Deposit − User Cost
 | Database & ORM | PostgreSQL (Neon) + Prisma ORM `v7` (`@prisma/adapter-pg`) |
 | Auth & Email | JWT (`jsonwebtoken`), `bcrypt`, Nodemailer (HTML OTP emails) |
 | Testing | Vitest (Backend unit tests) & Playwright (Frontend E2E tests) |
-
----
-
-## Project Structure
-
-```text
-2nd-Home/
-├── shared/                   # Shared TypeScript interfaces (@2nd-home/shared)
-├── backend/
-│   ├── prisma/               # Prisma schema, migrations, and dynamic seed.ts
-│   └── src/
-│       ├── controllers/      # Express request handlers
-│       ├── middleware/       # JWT auth, demo read-only guard, Zod validate, rateLimit
-│       ├── routes/           # REST API routes
-│       ├── schemas/          # Zod request schemas
-│       ├── services/         # Calculation engine, cycle management, email OTP, tests
-│       └── utils/            # JWT, password hashing, ApiError
-└── frontend/
-    ├── e2e/                  # Playwright end-to-end tests
-    └── src/
-        ├── app/              # Landing, Login, Register (OTP), and Dashboard routes
-        ├── components/       # CycleStatementView (Print/PDF), Matrices, Charts, Sidebar
-        └── lib/              # API client, cycle records helpers, hooks
-```
-
----
-
-## Quick Start
-
-### 1. Clone & Install
-
-```bash
-git clone https://github.com/Najmul-Huda70/2nd-Home.git
-cd 2nd-Home
-
-cd backend && npm install
-cd ../frontend && npm install
-```
-
-### 2. Environment Variables
-
-**`backend/.env`**
-```env
-DATABASE_URL="postgresql://user:password@host/dbname?sslmode=require"
-JWT_SECRET="your_jwt_secret"
-PORT=5000
-CORS_ORIGIN="http://localhost:3000"
-SMTP_HOST="smtp.gmail.com"
-SMTP_PORT=587
-SMTP_USER="your_email@gmail.com"
-SMTP_PASS="your_app_password"
-SMTP_FROM="2nd Home <your_email@gmail.com>"
-```
-
-**`frontend/.env.local`**
-```env
-NEXT_PUBLIC_API_BASE_URL="http://localhost:5000"
-```
-
-### 3. Migrate, Seed & Run
-
-```bash
-# From /backend
-npx prisma migrate deploy
-npm run prisma:seed
-npm run dev
-
-# From /frontend (in a new terminal)
-npm run dev
-```
-
-Open `http://localhost:3000`.
-
-### 4. Demo Accounts (Read-Only)
-
-Use the **Demo Manager** or **Demo Member** buttons on the Landing, Login, or Register page:
-
-| Role | Email | Password |
-|---|---|---|
-| Manager (Read-Only) | `manager@2ndhome.demo` | `Demo@Manager123` |
-| Member (Read-Only) | `member@2ndhome.demo` | `Demo@Member123` |
-
----
-
-## Testing
-
-```bash
-# Backend unit tests (Vitest)
-cd backend && npm test
-
-# Frontend E2E tests (Playwright)
-cd frontend && npm run test:e2e
-```
 
 ---
 
