@@ -1,34 +1,26 @@
 # 2nd Home — Digital Mess Ledger
 
-> A full-stack, multi-tenant mess management platform built for bachelor messes and student hostels—replacing messy paper notebooks with transparent cycle-based accounting.
-
+A full-stack mess management platform for bachelor messes and student hostels. Manage meals, bazaar expenses, deposits, and shared bills with transparent cycle-based accounting.
 
 [![Live Demo](https://img.shields.io/badge/Live%20Demo-2nd--home.najmul70.me-000000?logo=vercel&logoColor=white)](https://2nd-home.najmul70.me)
 [![Portfolio](https://img.shields.io/badge/Developer-najmul.me-2b6e62)](https://najmul.me)
 
-<img width="1324" height="732" alt="image" src="https://github.com/user-attachments/assets/c5555255-cb28-4b3a-8cb0-aeb7c4d84fd5" />
-
-
----
-
-## At a Glance
-
-**2nd Home** automates daily meal points, bazaar expenses, fixed shared bills, and member deposits inside isolated mess workspaces. Managers run accounting in **tenure cycles (`MessCycle`)**, close cycles with automatic balance carry-forward, and export clean **A4 Print / PDF statements**.
+<img width="1324" height="732" alt="2nd Home Dashboard" src="https://github.com/user-attachments/assets/c5555255-cb28-4b3a-8cb0-aeb7c4d84fd5" />
 
 ---
 
 ## Key Features
 
-- **Multi-Tenant Workspaces:** Create a mess or join via invite code (`DEMO-2NDHOME`), with Manager approval gating (`PENDING → APPROVED / REJECTED / REMOVED`).
-- **Manager-Tenure Cycles & Carry-Forward:** Close the active cycle at any time—closing balances automatically carry forward as the next cycle's opening balances.
-- **Points-Based Meal Matrix:** Editable date × member meal point grid powered by TanStack Table, plus mobile-friendly history cards.
-- **Bazaar vs. Fixed Expense Tracking:** Separates daily `BAZAAR` (feeds meal rate) from fixed charges (`RENT`, `UTILITY`, `SALARY`, `OTHER` split evenly).
-- **Column-Wise Deposit Matrix:** Track multiple deposit rounds (`Cash 1`, `Cash 2`, etc.) alongside carried-forward opening balances.
-- **A4 Print / PDF Settlement Statements:** Print or save clean black-and-white PDFs for both the active cycle (Overview) and any archived cycle (Past Cycles)—including **Every Member's Balance**, **Daily Meal Points**, **Expenses**, and **Deposits**.
-- **Cycle-Wise Meal Rate Trend:** Interactive Recharts area chart comparing meal rates and costs across cycles.
-- **Email OTP Verification:** Transactional 6-digit email verification powered by Nodemailer & Prisma `$transaction`.
-- **Strictly Read-Only Demo Accounts:** One-click **Demo Manager** and **Demo Member** access enforced at both the API middleware (`403`) and UI toast notification levels.
-- **Billing & Super Admin:** Free (up to 8 members) and Pro plans with bKash/Nagad payment requests and a platform-wide Super Admin dashboard.
+- **Mess Management:** Create or join messes using invite codes with manager approval.
+- **Meal Tracking:** Manage daily meal points with an editable member-wise table.
+- **Expense Management:** Track bazaar costs and shared monthly expenses.
+- **Deposit Tracking:** Manage multiple deposits and opening balances.
+- **Cycle Management:** Close accounting cycles with automatic balance carry-forward.
+- **PDF Statements:** Generate printable A4 accounting reports.
+- **Dashboard & Charts:** View balances, meal rates, and expense summaries.
+- **Authentication:** Secure JWT authentication with email OTP verification.
+- **Subscription Plans:** Free and Pro plans with payment management.
+- **Demo Accounts:** Read-only demo access for managers and members.
 
 ---
 
@@ -36,36 +28,36 @@
 
 | Layer | Technology |
 |---|---|
-| Monorepo | `frontend/`, `backend/`, `shared/` (`@2nd-home/shared`) |
-| Frontend | Next.js `16.3` (App Router), React `19`, TypeScript, Tailwind CSS `v4` |
-| State & Data UI | TanStack Query `v5`, TanStack Table `v8`, Radix UI, Recharts `v3`, Lucide Icons |
-| Edge Proxy | Next.js Middleware (`middleware.ts`) for route protection & API proxying |
-| Backend | Node.js, Express `5`, TypeScript, Zod `v4` validation, Rate Limiting |
-| Database & ORM | PostgreSQL (Neon) + Prisma ORM `v7` (`@prisma/adapter-pg`) |
-| Auth & Email | JWT (`jsonwebtoken`), `bcrypt`, Nodemailer (HTML OTP emails) |
-| Testing | Vitest (Backend unit tests) & Playwright (Frontend E2E tests) |
+| Frontend | Next.js 16, React 19, TypeScript, Tailwind CSS |
+| Backend | Node.js, Express 5, TypeScript |
+| Database | PostgreSQL (Neon), Prisma ORM 7 |
+| State Management | TanStack Query, TanStack Table |
+| UI & Charts | Radix UI, Recharts, Lucide |
+| Authentication | JWT, bcrypt, Nodemailer |
+| Validation | Zod |
+| Testing | Vitest, Playwright |
 
 ---
 
 ## What I Learned
 
-Building **2nd Home** end-to-end taught me how to design and ship a production-style full-stack application:
-
-- **Monorepo Type Safety:** Sharing strict TypeScript contracts between Express and Next.js via `@2nd-home/shared` to eliminate API drift.
-- **Multi-Tenant Data Modeling & Accounting Cycles:** Designing isolated mess workspaces in PostgreSQL/Prisma, handling Manager handovers, and persisting cycle snapshots (`balancesJson`) for accurate carry-forward math.
-- **Defense-in-Depth Auth & Read-Only Guards:** Combining Next.js edge proxy middleware, JWT role/status claims, Zod schema validation, rate limiting, and API-level demo mutation blocking (`403` + global UI toast).
-- **Transactional Workflows:** Using Prisma `$transaction` with Nodemailer for atomic 6-digit email OTP verification and cycle closure.
-- **Data-Heavy UI & Print Engineering:** Building editable matrix tables with TanStack Table, optimistic/cached queries with TanStack Query, trend charts with Recharts, and multi-page A4 print stylesheets (`@media print`).
-- **Core Web Vitals, Accessibility & Automated Testing:** Self-hosting fonts with `next/font/google` (LCP/CLS), dynamic code splitting, `React.memo`/`useMemo`, skip-links & ARIA landmarks (a11y), plus unit testing with Vitest and E2E testing with Playwright.
+- Building a full-stack application using a monorepo architecture.
+- Designing multi-tenant databases and role-based access control.
+- Implementing cycle-based accounting and balance carry-forward.
+- Building data-driven interfaces with TanStack Table and Query.
+- Managing secure authentication and transactional workflows.
+- Creating PDF reports and automated tests.
 
 ---
 
-## Quick Start & Local Setup
+## Getting Started
 
-Want to run **2nd Home** locally, configure `.env` / SMTP, or run the Vitest & Playwright test suites? See the step-by-step **[Quick Start Guide](./docs/QUICK_START.md)**.
+For installation, environment configuration, SMTP setup, and testing instructions, see the [Quick Start Guide](./docs/QUICK_START.md).
 
 ---
 
 ## Author
 
-**Najmul Huda** — [najmul.me](https://najmul.me) · [GitHub](https://github.com/Najmul-Huda70)
+**Najmul Huda**
+
+[Portfolio](https://najmul.me) · [GitHub](https://github.com/Najmul-Huda70)
