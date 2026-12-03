@@ -2,12 +2,6 @@
 
 > A full-stack, multi-tenant mess management platform built for bachelor messes and student hostels—replacing messy paper notebooks with transparent cycle-based accounting.
 
-[![Next.js](https://img.shields.io/badge/Next.js-16-black?logo=next.js)](https://nextjs.org/)
-[![React](https://img.shields.io/badge/React-19-149ECA?logo=react&logoColor=white)](https://react.dev/)
-[![Express](https://img.shields.io/badge/Express-5-000000?logo=express&logoColor=white)](https://expressjs.com/)
-[![Prisma](https://img.shields.io/badge/Prisma-7-2D3748?logo=prisma)](https://www.prisma.io/)
-[![PostgreSQL](https://img.shields.io/badge/PostgreSQL-Neon-336791?logo=postgresql&logoColor=white)](https://neon.tech/)
-[![TypeScript](https://img.shields.io/badge/TypeScript-5-3178C6?logo=typescript&logoColor=white)](https://www.typescriptlang.org/)
 
 [![Live Demo](https://img.shields.io/badge/Live%20Demo-2nd--home.najmul70.me-000000?logo=vercel&logoColor=white)](https://2nd-home.najmul70.me)
 [![Portfolio](https://img.shields.io/badge/Developer-najmul.me-2b6e62)](https://najmul.me)
