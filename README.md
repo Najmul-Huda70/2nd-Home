@@ -23,19 +23,6 @@
 
 ---
 
-## Demo Walkthrough
-
-Watch how **2nd Home** works for both roles (demo accounts are strictly read-only):
-
-- **Demo Manager Walkthrough:** [Watch `demo-manager.mp4`](./docs/media/demo-manager.mp4) — overview, meal matrix, expenses, deposits, cycle archive, and A4 PDF statements.
-- **Demo Member Walkthrough:** [Watch `demo-member.mp4`](./docs/media/demo-member.mp4) — personal ledger, balance tracking, and cycle history.
-
-
-<video src="https://github.com/user-attachments/assets/11170e86-f2e4-4be2-90e6-02bf2648cec9" controls width="100%"></video>
-
-
----
-
 ## Key Features
 
 - **Multi-Tenant Workspaces:** Create a mess or join via invite code (`DEMO-2NDHOME`), with Manager approval gating (`PENDING → APPROVED / REJECTED / REMOVED`).
