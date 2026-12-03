@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useState } from "react";
+import { Menu, X } from "lucide-react";
 import { useCurrentUser } from "./CurrentUserContext";
 
 const NAV_ITEMS = [
@@ -36,9 +37,13 @@ export default function Sidebar() {
           aria-expanded={mobileOpen}
           aria-controls="dashboard-sidebar"
           aria-label={mobileOpen ? "Close navigation menu" : "Open navigation menu"}
-          className="rounded-card border border-white/15 px-3 py-1.5 text-xs font-medium text-paper hover:bg-white/10"
+          className="inline-flex items-center justify-center rounded-card border border-white/15 p-2 text-paper hover:bg-white/10"
         >
-          {mobileOpen ? "Close" : "Menu"}
+          {mobileOpen ? (
+            <X className="h-5 w-5" aria-hidden="true" />
+          ) : (
+            <Menu className="h-5 w-5" aria-hidden="true" />
+          )}
         </button>
       </div>
 
@@ -51,19 +56,29 @@ export default function Sidebar() {
         />
       )}
 
-      {/* Fixed left sidebar with thin themed scrollbar */}
+      {/* Fixed sidebar (right drawer on mobile, left sidebar on desktop) */}
       <aside
         id="dashboard-sidebar"
         aria-label="Sidebar navigation"
-        className={`fixed inset-y-0 left-0 z-40 w-60 bg-ink text-paper flex flex-col border-r border-white/10 transition-transform duration-200 print:hidden ${
-          mobileOpen ? "translate-x-0" : "-translate-x-full md:translate-x-0"
+        className={`fixed inset-y-0 right-0 md:right-auto md:left-0 z-40 w-60 bg-ink text-paper flex flex-col border-l md:border-l-0 md:border-r border-white/10 transition-transform duration-200 print:hidden ${
+          mobileOpen ? "translate-x-0" : "translate-x-full md:translate-x-0"
         }`}
       >
-        <div className="px-6 py-7 shrink-0">
-          <span className="font-display text-2xl">2nd Home</span>
-          <p className="text-xs text-paper/60 mt-1 tracking-wide truncate">
-            {user?.mess?.name || "Mess ledger"}
-          </p>
+        <div className="px-6 py-7 shrink-0 flex items-start justify-between gap-2">
+          <div className="min-w-0">
+            <span className="font-display text-2xl">2nd Home</span>
+            <p className="text-xs text-paper/60 mt-1 tracking-wide truncate">
+              {user?.mess?.name || "Mess ledger"}
+            </p>
+          </div>
+          <button
+            type="button"
+            onClick={() => setMobileOpen(false)}
+            aria-label="Close navigation menu"
+            className="md:hidden rounded-card p-1 text-paper/70 hover:bg-white/10 hover:text-paper"
+          >
+            <X className="h-4 w-4" aria-hidden="true" />
+          </button>
         </div>
 
         <nav aria-label="Primary navigation" className="flex-1 overflow-y-auto sidebar-scroll px-3 space-y-0.5">
